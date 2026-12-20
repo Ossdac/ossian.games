@@ -216,7 +216,7 @@ public void LoadGame()
         </figure>
 
         <h3>Skill levels in the save</h3>
-        <p>Skill levels are stored by each node’s GUID, not its name or file, so designers can rename and reorganise skills without breaking existing saves. After loading, <code>ApplyUpgrades()</code> rebuilds the stats from the restored levels.</p>
+        <p>Skill levels are stored by each node’s GUID, so designers can rename and reorganise skills without breaking existing saves. After loading, <code>ApplyUpgrades()</code> rebuilds the stats from the restored levels.</p>
         <figure class="code" data-lang="C#" data-name="m_PlayerStats : ISave">
 <pre><code>public void LoadData(GameData data)
 {

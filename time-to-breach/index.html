@@ -45,7 +45,7 @@
             <span class="eyebrow">Project 02 · Unreal · C++, Python</span>
             <h1>Time to Breach</h1>
             <p class="project-hero__role">Role: Time Rewind System</p>
-            <p class="project-hero__lede">Time to Breach is a CRPG where the player can rewind their own last few seconds while the enemies keep fighting in real time. I built the rewind system. It’s a real state rewind, not a visual effect: position, velocity, movement state and health all go back, and play resumes from wherever the rewind stops.</p>
+            <p class="project-hero__lede">Time to Breach is a CRPG where the player can rewind their own last few seconds while the enemies keep fighting in real time. I built the rewind system. It rewinds real state: position, velocity, movement state and health all go back, and play resumes from wherever the rewind stops.</p>
             <div class="btn-row">
               <a class="btn btn--primary" href="https://futuregames.itch.io/time-to-breach" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.9 7.64A2.5 2.5 0 0 0 4.27 19c.84 0 1.6-.47 1.98-1.21L7.5 15h9l1.25 2.79A2.24 2.24 0 0 0 19.73 19a2.5 2.5 0 0 0 2.47-2.77l-.9-7.64A4 4 0 0 0 17.32 5z"/></svg>Play on itch.io</a>
@@ -84,8 +84,8 @@
         <ul>
           <li>Smooth playback at any rewind speed, independent of frame rate.</li>
           <li>Fixed, predictable memory, however long a session runs.</li>
-          <li>Reversible gameplay state, not just position: take damage, rewind, and the health comes back.</li>
-          <li>One component that works on any actor, not code tied to the player character.</li>
+          <li>Gameplay state that reverses along with position: take damage, rewind, and the health comes back.</li>
+          <li>One component that works on any actor.</li>
         </ul>
 
         <h2>How It Works</h2>
@@ -228,8 +228,8 @@ for asset_data in anim_assets:
           <li>Rewinds play back smoothly at any speed, because playback blends between snapshots instead of snapping to them.</li>
           <li>Memory is fixed and known up front: about 60&nbsp;KB per rewindable actor for the default ten-second window, and changing the window in the game mode resizes every buffer.</li>
           <li>Damage taken inside the rewind window comes back with the motion, so position and health never disagree after a rewind.</li>
-          <li>Enemies and the rest of the world keep running while the player rewinds, which makes a rewind a tactical move rather than a pause.</li>
-          <li>The component isn’t tied to the player. Any actor can carry it, and the rewindable character base class switches on the extra animation data.</li>
+          <li>Enemies and the rest of the world keep running while the player rewinds, so a rewind has to be timed like any other move in the fight.</li>
+          <li>Any actor can carry the component, and the rewindable character base class switches on the extra animation data.</li>
         </ul>
 
         <h2>What I’d Change</h2>

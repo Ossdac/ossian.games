@@ -188,7 +188,7 @@
 
         <h3>Making it solid</h3>
         <p>Mesh colliders are surfaces, so the box queries only find the model’s shell. The result is hollow, and the mesher would build faces on the inside walls too. <code>FillSpaces</code> fixes that with a reverse flood fill: it floods the empty space from every cell on the six outer faces of the grid and marks everything it can reach. Any empty cell left unmarked is enclosed by the model, so it gets filled.</p>
-        <p>Seeding from every boundary cell, not just one corner, matters because a model that touches the edges of its bounding box can split the outside air into separate regions. Cells that are already marked are never pushed again, so after the first big fill most seeds cost almost nothing. The fill uses an explicit stack, because recursion would overflow on a grid with millions of cells.</p>
+        <p>The fill is seeded from every boundary cell, because a model that touches the edges of its bounding box can split the outside air into separate regions, and a single corner seed would only reach one of them. Cells that are already marked are never pushed again, so after the first big fill most seeds cost almost nothing. The fill uses an explicit stack, because recursion would overflow on a grid with millions of cells.</p>
         <figure class="code" data-lang="C#" data-name="FillSpaces.ReverseFloodFill">
 <pre><code>private static void ReverseFloodFill(int x, int y, int z,
     bool[,,] spaces, bool[,,] doNotFill)
