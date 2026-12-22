@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A Raft Any PC Can Host · Raftcraft — Ossian Däckfors</title>
+  <meta name="description" content="Making a ninety-piece raft cheap to host in Raftcraft: delta replication, rebuild stalls, input lag from physics prediction, an overnight test campaign and freezing the chunks behind the party.">
+  <link rel="canonical" href="https://ossiandackfors.com/raftcraft/netcode/">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Ossian Däckfors">
+  <meta property="og:title" content="Raftcraft · A Raft Any PC Can Host">
+  <meta property="og:description" content="Making a ninety-piece raft cheap to host in Raftcraft: delta replication, rebuild stalls, input lag from physics prediction, an overnight test campaign and freezing the chunks behind the party.">
+  <meta property="og:url" content="https://ossiandackfors.com/raftcraft/netcode/">
+  <meta property="og:image" content="https://ossiandackfors.com/assets/img/raftcraft/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <script src="../../assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../../" aria-label="Ossian Däckfors, home"><span class="brand__mark">OD</span><span class="brand__name">Ossian Däckfors</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="../../#projects">Projects</a>
+        <a href="../../#about">About</a>
+        <a href="../../#contact">Contact</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a class="nav__resume" href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="project-hero project-hero--sub">
+      <div class="container">
+        <a class="back-link" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> Raftcraft</a>
+        <div class="project-hero__body">
+          <span class="eyebrow">Raftcraft · Write-up 04 of 09</span>
+          <h1>A Raft Any PC Can Host</h1>
+          <p class="project-hero__lede">By November the frame was fine in an empty level and bad with a big raft in it. One rule decided where to look: a slow host is never fixed by picking a better host. Any player’s PC has to be able to host, so the work has to get cheaper on every machine.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="container project-layout">
+      <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
+
+      <article class="prose">
+        <h2>Sending only what changed</h2>
+        <p>Voice broke up for a moment after every fuse, weld or break. The assembly rebuilt its replicated member list whole on each change and stamped a new revision into every entry, and each entry carried its transform as 72 bytes of raw doubles, so one change to a 30-part raft cost about a full tick of a connection’s budget. I made the member list and the weld list fast arrays, diffed per member so only what moved is marked dirty, with quantised poses and the footprint’s points packed at 0.1&nbsp;cm.</p>
+        <figure class="fig viz">
+          <div class="fig__frame viz__frame">
+            <div class="viz__table">
+              <table>
+                <thead><tr><th>One change, bytes per client</th><th>Before</th><th>After</th></tr></thead>
+                <tbody>
+                <tr><td>Detach one part</td><td>4,762–6,008</td><td>36</td></tr>
+                <tr><td>Fuse it back</td><td>4,547–6,054</td><td>59</td></tr>
+                <tr><td>Forced resync, 340 members</td><td>19,188</td><td>1,402</td></tr>
+                <tr><td>Grip border, 60 corners</td><td>1,041</td><td>246</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <figcaption>The same scripted session on the old and the new binaries, a host and two clients running headless on 9 November.</figcaption>
+        </figure>
+        <p>On Steam the next day, with four players and a raft growing from 39 to 98 parts, 169 of 172 rebuilds passed with no voice drop and what saturation was left sat at level starts and ends. The same pass set the net tick rate to 60: at the engine’s 120, a host running under 120&nbsp;fps never reached the byte budget it had been given.</p>
+
+        <h2>Stalls at every rebuild</h2>
+        <p>Clients described the 18 November test as laggy input, but relay pings were 3–16&nbsp;ms, and of the client seconds that contained a frame over 100&nbsp;ms, 63 of 63 on one machine and 51 of 53 on another sat within a second of the host rebuilding the raft. Three causes, all in the build system a teammate owns and each fixed where it was:</p>
+        <ul>
+          <li><strong>Gap webs,</strong> the collision that closes holes between parts, re-cooked every convex hull they had on each change, synchronously, on every machine. I kept each web’s cooked hull, cooked new ones on a background task and added their beads one per frame. In a scripted growth from 22 to 58 parts the gap-filler cost per rebuild frame went from 35&nbsp;ms median and 123 worst to 1 and 10.</li>
+          <li><strong>An integrity check</strong> re-welded the whole raft on every client once a second for as long as one fused loot item disagreed with its listed pose: 45–67 compound-body rebuilds in a frame, at exactly one-second intervals, about half of those clients’ lost frame time. The disagreement came from replicated data, so re-welding could never cure it. Now the first failure re-welds, the second asks the server for a resync, and later ones back off from 2 to 32 seconds.</li>
+          <li><strong>Weld beads</strong> were one spline mesh component per rim point, 1,440 of them on a 58-piece raft, each with a transform update, a render update and a draw every frame the raft moved. One generated tube per bead in a single procedural mesh took a client’s game thread from 16.4 to 6.3&nbsp;ms and the host’s body sync from 10 to 1&nbsp;ms, the same as drawing no beads at all.</li>
+        </ul>
+        <p>The beads had been costing ten milliseconds a frame on every machine, and no headless run had seen it, because the test raft sat still and nothing was drawn. In the next Steam test, rebuild seconds peaked at a median of 14–19&nbsp;ms where they had been 69.</p>
+
+        <h2>Two kinds of input lag</h2>
+        <p>That left prediction. In the 19 November logs each pawn life was in one of two states, decided when it spawned. In the first, the pawn has lost its registration as a focal point of the physics replication LOD, because the engine removes a focal point registered in the same step its body was created and the pawn never asked again. The LOD then treats the player’s own pawn like any remote body: movement is pulled back and follows the server about five steps late. In the second, bodies in the LOD’s transition band request a rewind on every update, moving or not, 22–28 times a second. In the harness 66 of 75 pawn lives were in the first state. Re-asserting the registration every tick and extrapolating across the whole transition band fixed every life there, with own-pawn response at 82&nbsp;ms against about 145.</p>
+        <p>Then everything else between the key and the screen, each change tested on its own before it went in:</p>
+        <ul>
+          <li><strong>The driver’s low-latency mode.</strong> GPU-limited on an RTX 3060, the driver reported 83&nbsp;ms from simulation start to GPU done as the game then shipped, and 30 with the mode on.</li>
+          <li><strong>Actions on the press.</strong> Pick-up and drop start locally and are confirmed by the server: 182&nbsp;ms down to 53 at a 150&nbsp;ms answer time, with 91 of 91 predicted pick-ups confirmed and the refused and contested cases tested.</li>
+          <li><strong>Physics drawn one step sooner</strong> took own-pawn response from 41 to 24&nbsp;ms. I turned it off again two days later: on Steam, 7–11% of step frames on a replaying client overran the wait and were drawn a step behind, a visible jolt on a moving raft, and switching it off on one client removed almost all of that stutter.</li>
+          <li><strong>Throw prediction</strong> was built and rejected. Rollbacks changed the thrown part’s velocity right after launch in 28–48% of throws, and it landed metres from the server’s copy.</li>
+        </ul>
+        <p>Four of us played the set on Steam on 23 November. Latency was clearly better and nothing odd happened to the physics.</p>
+
+        <h2>An overnight campaign, and what it didn’t prove</h2>
+        <p>The last stutter was jumping in the lair with a big raft parked on the build pad. I ran the harness overnight: 86 sessions of a host and three clients, each arm changing one lever against a baseline in the same session. The cause looked clear. Every rewind replayed about 17 physics steps of a 92-piece raft resting against the lair’s per-triangle collision, 70–95&nbsp;ms each. Giving the build pad a simple collision of its own removed about two thirds of the parked stutter and a third of the host’s physics step, while thresholds and cooldowns did nothing and two engine options crashed outright against a welded raft.</p>
+        <p>A teammate made the pad change the next day, and on Steam it did not reproduce: the same step cost at the same raft size on the same PC. The harness’s flat, grown raft had overstated the pad’s share. The stutter with very large rafts went to the teammate who owns player networking and was parked for release.</p>
+
+        <h2>Freezing the chunks behind you</h2>
+        <p>A level is a chain of streamed chunks, and all of them ticked, simulated and replicated from start to finish. Now every chunk spawns frozen on every machine, with ticks off, bodies asleep and actors net-dormant on the host, and the host publishes a window of awake slots: the raft’s chunk and the next, any chunk with a player in it, and the end area. A chunk left behind gets 15 seconds of grace before it freezes again.</p>
+        <ul>
+          <li><strong>Thaw before unload.</strong> A dormant actor whose sublevel unloads is left dangling in the net driver’s object list, and the engine asserts after the next garbage collection. Dormancy is restored and flushed before any unload is requested.</li>
+          <li><strong>Frozen by where it is now.</strong> The first Steam test froze the raft’s own assembly actor, whose origin is wherever the raft was first fused, and clients then retried their welds every tick. Exempting everything always-relevant would have been the quick fix, but parts still have to freeze, so they are frozen by the chunk they are in now. Anything that moves more than a metre wakes, and freezes again once it has settled in a frozen slot.</li>
+          <li><strong>Effects.</strong> Niagara ignores component tick, so particle systems in a frozen chunk are paused by hand and resumed on thaw.</li>
+        </ul>
+        <p>Verified on Steam with four players over 12 transitions and a host migration. The gain is modest: actor ticking down a quarter and 3–4% less upload, because the far chunks were already beyond net cull distance and the upload lives where the raft is.</p>
+      </article>
+    </div>
+
+    <nav class="container pager" aria-label="More Raftcraft write-ups">
+      <a href="../saves/"><span>← Previous</span><strong>Saves and Saved Rafts</strong></a>
+      <a class="pager__next" href="../build-system/"><span>Next →</span><strong>Build System, Four Versions</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span data-year>2026</span> Ossian Däckfors · Gameplay Programmer</p>
+      <nav aria-label="Footer">
+        <a href="mailto:ossian.dackfors@gmail.com">Email</a>
+        <a href="https://www.linkedin.com/in/ossian-d%C3%A4ckfors-481280120" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

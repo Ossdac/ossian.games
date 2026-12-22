@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Performance on the Weakest Machine · Raftcraft — Ossian Däckfors</title>
+  <meta name="description" content="Performance work on Raftcraft: a shadow A/B that halved the GPU frame, per-second profiling from every playtest, graphics presets from a benchmark, and crashes that were GPU hangs.">
+  <link rel="canonical" href="https://ossiandackfors.com/raftcraft/performance/">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Ossian Däckfors">
+  <meta property="og:title" content="Raftcraft · Performance on the Weakest Machine">
+  <meta property="og:description" content="Performance work on Raftcraft: a shadow A/B that halved the GPU frame, per-second profiling from every playtest, graphics presets from a benchmark, and crashes that were GPU hangs.">
+  <meta property="og:url" content="https://ossiandackfors.com/raftcraft/performance/">
+  <meta property="og:image" content="https://ossiandackfors.com/assets/img/raftcraft/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <script src="../../assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../../" aria-label="Ossian Däckfors, home"><span class="brand__mark">OD</span><span class="brand__name">Ossian Däckfors</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="../../#projects">Projects</a>
+        <a href="../../#about">About</a>
+        <a href="../../#contact">Contact</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a class="nav__resume" href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="project-hero project-hero--sub">
+      <div class="container">
+        <a class="back-link" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> Raftcraft</a>
+        <div class="project-hero__body">
+          <span class="eyebrow">Raftcraft · Write-up 08 of 09</span>
+          <h1>Performance on the Weakest Machine</h1>
+          <p class="project-hero__lede">From 12 October the brief was “playable on the weakest machine possible”, a few weeks before release. The method: profile first, read only what the profile names, one hotspot per session, config changes late and code changes early.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="container project-layout">
+      <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
+
+      <article class="prose">
+        <h2>Where the frame goes</h2>
+        <p>The baseline was my own machine pinned to four cores: GPU-bound at 27–31&nbsp;ms, around 35&nbsp;fps, with the game thread at 7&nbsp;ms. Of about 3,900 draw calls a frame, 2,090 were shadow depths, and the camp cost the same GPU time as the lair with an idle game thread, so the cost came from the rendering setup. An A/B through the console settled it: shading quality from 3 to 0 moved nothing, shadow quality from 3 to 0 took the GPU from 27.3 to 12.0&nbsp;ms.</p>
+        <figure class="fig viz">
+          <div class="fig__frame viz__frame">
+            <div class="viz__table">
+              <table>
+                <thead><tr><th>Shadow quality</th><th>GPU ms</th><th>fps</th><th>Shadow depths ms</th><th>Shadow draw calls</th></tr></thead>
+                <tbody>
+                <tr><td>3 (Epic, what everyone had)</td><td>27.3</td><td>34.7</td><td>13.2</td><td>2,380</td></tr>
+                <tr><td>2</td><td>22.6</td><td>41.5</td><td>9.3</td><td>1,460</td></tr>
+                <tr><td>1</td><td>18.9</td><td>48.8</td><td>6.6</td><td>1,080</td></tr>
+                <tr><td>0</td><td>12.0</td><td>75.8</td><td>0</td><td>0</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <figcaption>The shadow A/B in the lair on 13 October, RTX 3060 at 1080p with the CPU limited to four cores. At shadow 0 the frame is nearly game-thread-bound, so the game thread is the next wall.</figcaption>
+        </figure>
+        <p>That exposed a settings bug. The one “Graphics Quality” dropdown set six scalability groups and never shadows, anti-aliasing, post-processing or foliage, so every player had been running Epic shadows whatever they chose, and the level they chose was being synced through Steam Cloud onto their other machines. The graphics subsystem below came out of that, with a rule I set for it: everything auto-detection can set must be reachable in the menu, so nobody sees the game look one way on a friend’s machine and can’t get it there on their own, even at a lower frame rate. I built the row widgets and rewired the settings screen myself: 11 groups and a render scale with an auto option, instant apply for everything except display mode, and “Use recommended settings” instead of a re-benchmark. I left the shadow thresholds alone on purpose, since the artist responsible wanted to look at shadow cost first; the team then turned dynamic shadows off project-wide.</p>
+
+        <h2>Every playtest is a measurement</h2>
+        <ul>
+          <li><strong>Performance summaries.</strong> Development builds write one CSV row per second (frame, game thread, render thread, GPU) with the machine’s specs at the top, and log averages, p99, hitches and stalls per level. A hitch is a frame over the larger of 50&nbsp;ms and twice the median; anything over a second is a stall and is kept out of the averages. A full per-pass engine profile runs alongside, so every playtest produces data by default and testers only have to send a folder.</li>
+          <li><strong>Trace capture from the menu.</strong> Testers record an Unreal Insights trace from tick boxes in the main or pause menu, so a slow playtest machine sends back a trace instead of a description. My first real capture, 2.3&nbsp;GB over six minutes of a Steam build, was unreadable: a counters channel started mid-session defines its stats once, the always-on profiler had already defined them, and Insights asserts. The rule since is one two-minute baseline per machine and no extra channels just in case.</li>
+          <li><strong>A crash the editor can’t show you.</strong> The first Steam build with the full profile crashed at frame zero, three launches out of three, because a profiler category for shader-precache compiles was switched on while a compile was already in flight. My local run never hit it, so a clean local run proves little.</li>
+          <li><strong>Playtest mode.</strong> <code>-Playtest</code> makes a Development build look like Shipping to testers (no debug drawing, keys or menu) while keeping full logging, because the build server’s engine can’t turn logging on for Shipping. I set it up as a second launch option on the Steam test branch.</li>
+          <li><strong>Graphics presets.</strong> The engine benchmark runs on first launch and its scores are saved with a hardware fingerprint. Recommendations are recomputed from the scores at every launch, labelled “(Recommended)” across 11 settings groups, and the benchmark only runs again when the fingerprint (GPU, CPU, threads, RAM) changes. Before release I tightened the thresholds, since the engine’s had rated a throttling laptop Epic: Epic is never picked automatically, Cinematic is hidden, each preset has its own resolution scale and a fresh install starts at 1080p.</li>
+        </ul>
+        <figure class="fig fig--pair">
+          <div class="fig__frame">
+            <img src="../../assets/img/raftcraft/main-menu-trace.jpg" alt="Raftcraft main menu with a trace capture panel: tick boxes for performance trace, detailed CPU timing, render and GPU commands, loading, worker threads and memory allocations" width="1600" height="900" loading="lazy">
+            <img src="../../assets/img/raftcraft/graphics-settings.jpg" alt="Raftcraft video settings: graphics quality, a Use Recommended Settings button, render scale at 100 percent marked Recommended, and per-group quality dropdowns" width="1600" height="900" loading="lazy">
+          </div>
+          <figcaption>The trace capture panel on the main menu of a Development build, and the graphics settings with recommended values from the benchmark.</figcaption>
+        </figure>
+
+        <h2>Four machines, then a laptop</h2>
+        <p>With CSVs from a four-machine playtest the picture changed: the render thread was the limit on every machine, 12–17&nbsp;ms in the lair, with the GPU a co-limit only on the weakest card, and 6–7% of frames hitching on shader compiles and synchronous loads. Then a teammate’s laptop, an RTX 2070 Max-Q, sent three traces at Low, High and Cinematic:</p>
+        <ul>
+          <li><strong>70% of the GPU frame</strong> at Low was a magic mirror placed in the camp and the lair: two 1024² scene captures of the whole level, every frame, for the entire run. 9.2 of 13.1&nbsp;ms at Low, 39.6 of 71 at Cinematic. Fixed-size captures are also why the Low preset’s half resolution barely helped.</li>
+          <li><strong>The water blinked at Low</strong> because its edge ripple reads the distance to the nearest surface, and at the lowest global-illumination setting no distance field is built, so the node returns zero everywhere and the whole surface pulses. I had never edited a material before; the fix was three nodes that gate the ripple when there is no field, made in its owner’s asset with their agreement.</li>
+          <li><strong>After a minute at full load</strong> the laptop’s GPU dropped to a quarter clock for a few seconds every 6–10 seconds: no frame cap and no VSync. And auto-detect had rated it Epic at 100%, so the engine’s thresholds are too optimistic for this content.</li>
+        </ul>
+        <p>The report went out in the team’s format with each finding addressed to the asset’s owner, under two rules: say what is wrong and where and leave the fix to them, because you don’t know their intent or workflow; and change nothing in their assets. Buoyancy was next on that list: about 40 water actors ticking every frame, 120 water-level queries per floating body, five million array reads over a session, most of it interpreter overhead.</p>
+
+        <h2>The crashes that were GPU hangs</h2>
+        <p>For three weeks in September the “client crashes” in multiplayer tests were GPU device hangs with the same fingerprint on four machines and two GPU generations: a page fault in the ray-tracing dynamic geometry build. My first diagnosis blamed a 5.8 scalability default that put skeletal meshes into ray tracing; setting it back changed nothing, because that pass is fed by many kinds of geometry, each with its own switch. The only pass actually asking for a ray-tracing scene was Lumen’s hardware path, so one project setting turned it off and Lumen fell back to software tracing, which the project was already set up for. Verified on all four machines on 15 September, and still off.</p>
+      </article>
+    </div>
+
+    <nav class="container pager" aria-label="More Raftcraft write-ups">
+      <a href="../voice/"><span>← Previous</span><strong>Voice Chat Over Steam</strong></a>
+      <a class="pager__next" href="../tools/"><span>Next →</span><strong>Tools and Release Prep</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span data-year>2026</span> Ossian Däckfors · Gameplay Programmer</p>
+      <nav aria-label="Footer">
+        <a href="mailto:ossian.dackfors@gmail.com">Email</a>
+        <a href="https://www.linkedin.com/in/ossian-d%C3%A4ckfors-481280120" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

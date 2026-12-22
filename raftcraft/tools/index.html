@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tools and Release Prep · Raftcraft — Ossian Däckfors</title>
+  <meta name="description" content="Tools and release work on Raftcraft: data-driven part spawning, Blueprints dumped as text, multi-machine logs, a debug menu, dead-code cleanup, localization in ten languages and the Blueprint side.">
+  <link rel="canonical" href="https://ossiandackfors.com/raftcraft/tools/">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Ossian Däckfors">
+  <meta property="og:title" content="Raftcraft · Tools and Release Prep">
+  <meta property="og:description" content="Tools and release work on Raftcraft: data-driven part spawning, Blueprints dumped as text, multi-machine logs, a debug menu, dead-code cleanup, localization in ten languages and the Blueprint side.">
+  <meta property="og:url" content="https://ossiandackfors.com/raftcraft/tools/">
+  <meta property="og:image" content="https://ossiandackfors.com/assets/img/raftcraft/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <script src="../../assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../../" aria-label="Ossian Däckfors, home"><span class="brand__mark">OD</span><span class="brand__name">Ossian Däckfors</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="../../#projects">Projects</a>
+        <a href="../../#about">About</a>
+        <a href="../../#contact">Contact</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a class="nav__resume" href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="project-hero project-hero--sub">
+      <div class="container">
+        <a class="back-link" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> Raftcraft</a>
+        <div class="project-hero__body">
+          <span class="eyebrow">Raftcraft · Write-up 09 of 09</span>
+          <h1>Tools and Release Prep</h1>
+          <p class="project-hero__lede">This page covers what a small team needs to find problems and ship: spawning driven by data, a way to read Blueprints as text, logs from several machines, a debug menu that works in a packaged build, a repository cleared of dead code, and localization.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="container project-layout">
+      <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
+
+      <article class="prose">
+        <h2>Part spawning from the catalog</h2>
+        <p>Pit stops scatter random raft parts. The first spawner needed hand-built lists per spawner; my second version reads the part catalog other teammates maintain, so adding a row makes a part eligible. A designer picks categories and tier weights (Common 70, Rare 25, Epic 5 by default), and each tier’s weight is split evenly among its parts, so adding parts to a tier doesn’t change how often that tier appears. Placement can be strict, adjust to fit, or search upward and forward for a free spot that avoids the world and everything placed in the same request. It also spawns continuously and fills areas, with 15 automation tests on selection and the catalog query. An early version read a Blueprint struct by matching generated property names; I replaced it with typed C++ rows two weeks later.</p>
+
+        <h2>Reading Blueprints as text</h2>
+        <p>A Blueprint’s logic can’t be recovered by searching its <code>.uasset</code>, which was a large part of why one travel bug took so long to find. I wrote a commandlet that dumps any Blueprint to text: parent class; variables with their type, Category, default and replication flags; and every graph with its nodes, resolved call targets, pin values, links and RPC flags. Category is in there because it decides a save variable’s lifetime. It runs safely next to an open editor, it’s now the documented way to answer Blueprint questions in the repository, and it’s how I checked the Blueprint details in these write-ups.</p>
+
+        <h2>Logs from several machines</h2>
+        <p>A teammate wrote the original log system, which writes a file per gameplay tag. I made it something to rely on in multi-machine playtests: cached file writers behind a lock instead of reopening the file on every line, UTF-8 that can’t flip encoding mid-file, net mode and frame columns with the process and PIE instance in the folder name, per-tag severity overrides from config, a compile-time switch that removes it from Shipping, and 9 automation tests.</p>
+
+        <h2>A debug menu that works in a packaged build</h2>
+        <p>The old debug menu was dead and nobody had noticed: nothing called it, every class its catalogs pointed at had been deleted, and its folder was excluded from cooking, so it had never worked in a Steam build at all. I replaced 3,300 lines of it with a Slate menu on F7: spawn any actor from lists the team keeps as data assets, server-validated so a client can’t spawn what isn’t listed, plus a host-only world panel to read and set difficulty, biome and seed and regenerate the world in place. It ships with no lists. While there I found that the world seed was the CPU’s cycle counter, a 32-bit timer that turned “random” into the current seed plus elapsed time, and changed both the menu and the level streamer to roll a real one.</p>
+        <figure class="fig fig--pair">
+          <div class="fig__frame">
+            <img src="../../assets/img/raftcraft/debug-menu.png" alt="The debug menu panel: a World section with difficulty, biome and seed fields and a Regenerate button, then a Spawn section with a search box, a count and a list of parts such as Cannonball, Wood Pallet and Fishing Rod" width="548" height="900" loading="lazy">
+          </div>
+          <figcaption>The debug menu on F7 in a Development build: world controls at the top, then spawn lists the team fills in as data assets.</figcaption>
+        </figure>
+
+        <h2>Clearing out the dead code</h2>
+        <p>Before the release push I audited what in the project was actually live: 688 Blueprint graphs dumped and traced from the maps that ship, and every class reference in C++ checked. 261 of the 656 Blueprint assets were unreachable, along with 23 functions, 46 events and 84 variables inside live ones, two gigabytes of unused content and 27 class redirects nobody needed. The rules I set: a Legacy folder works as a delete, so every reference into it is removed rather than rerouted; paths inside it mirror the originals so anything can be dragged back; and nothing of anyone else’s goes without their sign-off. 218 files moved as pure renames, 53 config lines went, and I fixed the shipped Blueprints that broke once Legacy stopped loading, until 540 of 543 compiled. Legacy holds 55,000 lines of C++ in the released tree, about 30,000 of them mine.</p>
+
+        <h2>Localization from nothing</h2>
+        <p>Nothing was set up for translation when I started on it on 25 September, and I had never localized a game. A dry-run gather found 955 words, the two fonts had 85 and 80 glyphs with no accented letters, and 24 Blueprints built their on-screen text out of strings, which no gather can see. I converted those by hand, with one rule for the team: if the player can see it, it’s Text; if code compares it, it’s a Name. Swedish was the pilot: 607 entries exported, a translation imported and compiled, and the language menu fixed to actually set the culture.</p>
+        <p>The game shipped in ten languages. Getting there was mostly finding out what the pipeline does without telling you:</p>
+        <ul>
+          <li><strong>What gets gathered.</strong> The first full gather had 900 entries. Checked against the cooked build, 541 of them belonged to anything that ships; the rest were test maps, debug enums and dead widgets. The filters I wrote that day bit back twice, when the tutorial became a chunk and a test part became a real one: their text stayed English until each was added back as an exact include.</li>
+          <li><strong>Which font draws each character.</strong> I read each font’s character map out of its asset and checked every compiled string against the font that renders it. The artist’s extended Latin font went in, a handwriting font with 60,000 glyphs became the fallback for Cyrillic, kana, Hangul and Chinese, and the signs in the world, drawn with an offline font that only has the letters it was baked with, moved to a widget.</li>
+          <li><strong>Export reverts what was never imported.</strong> An export rewrites every translation file from the archive, so a hand edit that was not imported is gone after the next one. A German word a native speaker had replaced came back that way, and the compiled files in the repository were four weeks stale.</li>
+          <li><strong>Logic that compares display text.</strong> Two widgets decided what to show by comparing a translated name with an English literal, so those entries have to read the same in every language until the comparison uses an id.</li>
+          <li><strong>Text built from strings,</strong> again: a shop prompt appended its price to a string literal, which no gather will ever find. The fix is always a Format Text node.</li>
+        </ul>
+        <p>By December the whole loop of gather, export, import and compile ran headless from the command line in a few minutes, with a script checking placeholders, line breaks and glyph coverage in every language before anything was imported. The last pass went in nine days after release.</p>
+
+        <h2>The glowing raft</h2>
+        <p>In a multiplayer playtest the raft and the players glowed, on every machine including the host’s. Levels are built from chunks, each baked on its own as a standalone map and then streamed in moved and rotated. Baked lighting on scenery is stored per mesh and moves with it. Lighting for moving objects isn’t: it’s baked into a volumetric lightmap that can neither move nor rotate, and the scene holds only one. Anything spawned or picked up after a baked chunk streamed in was lit from that chunk’s misplaced volume, which in one Lava chunk held a strong white light 22&nbsp;m from where the raft starts.</p>
+        <p>There was a code workaround: the level streamer could give each chunk a new build-data id so its volume never loads. We fixed the content instead, so baked chunks work by construction. Every chunk now bakes sparse volume lighting samples instead of a volumetric lightmap, <code>r.IndirectLightingCache=0</code> stops the renderer reading those samples, and I rebaked all 62 chunks at Production quality. The bake had to run through the editor world, because the stock bake commandlet crashes when it saves a map containing a landscape, leaving the map and its lighting data out of step.</p>
+        <figure class="fig fig--wide">
+          <div class="fig__frame"><img src="../../assets/img/raftcraft/lighting-bug.jpg" alt="The lighting bug in a playtest recording: raft planks lit bright orange with glowing yellow seams beside darker, normally lit pallets" width="1600" height="726" loading="lazy"></div>
+          <figcaption>The bug in a playtest recording from 13 October: parts spawned or picked up after a baked chunk streamed in are lit far too bright. Compare the dark pallets at the edges.</figcaption>
+        </figure>
+
+        <h2>Three bugs from the last weeks</h2>
+        <ul>
+          <li><strong>Blank pictures on the reward cards.</strong> Item pictures are one-shot scene captures. A packaged build creates no render proxy while a mesh’s shaders are still precaching, and any graphics settings change clears the precache table. After a mid-session settings change, an item whose materials nothing alive was using rendered empty the first time it was offered and fine the second. The editor never delays, so it can’t be seen there. Captures now wait in a queue until the mesh reports it is ready.</li>
+          <li><strong>A fullscreen setting that froze the party.</strong> The settings checkbox chose exclusive fullscreen, which the engine drops whenever the window loses focus, and each flip is a synchronous resize of 0.6–3.7 seconds on the host: long enough that every client’s outage guard fired, 13 times in four minutes. The resolution parser next to it only worked when width and height had the same number of digits. The setting is now a list of window modes with borderless among them, and the parser is fixed. Exclusive mode is still offered, so a host who alt-tabs out of it can still cause this.</li>
+          <li><strong>The slow magic hand.</strong> Now and then a grappled part crawled back over four seconds instead of one, also in solo play. It reproduced only above about 120&nbsp;fps against the 60&nbsp;Hz physics step, and only on bodies that were asleep when the pull began: setting a velocity wakes the body without stamping its state, so a stale “sleeping” result from the physics thread kept zeroing it. One wake node in the Blueprint took 7 slow reels of 24 to 0 of 74. A second bug hid behind it, a hand that never started under packet loss because its start was two unreliable messages: 76 of 232 reels, then 0 of 284 once they were reliable.</li>
+        </ul>
+
+        <p>I also moved the project from Unreal 5.7 to 5.8, which meant fixing the bundled plugins and replacing a network physics component subclass that 5.8 no longer lets you link against.</p>
+
+        <h2>The Blueprint Side</h2>
+        <p class="lead">The C++ is the part a diff shows. 179 of my 456 commits touch Blueprint or map assets, 88 of them nothing else, and some of the work that mattered most was done in graphs, usually in Blueprints the C++ exists to serve.</p>
+        <ul>
+          <li><strong>Run flow.</strong> In <code>BP_RunGameMode</code>: the Handle Join Ready override that decides what a late joiner gets, the all-players-dead check that replaced a pawnless player counting as alive (found in a four-player freeze where a revive landed 314&nbsp;ms before a wipe and left every client at 0.4&nbsp;fps with no physics bodies), and the switch of wipe, level end, lobby start and debug win to Request Run Transition. In <code>BP_LevelEndController</code>, an End Play that removes the end-sequence widgets and restores the HUD, since nothing reloads the world to do it any more.</li>
+          <li><strong>Host migration’s Blueprint half.</strong> <code>BP_GameInstance</code> binds the migration events to session creation and a tagged session search with retries, so a follower finds the new host without being Steam friends, and now hosts straight into the session world. Eight Blueprints that read team data behind Delay nodes were rewired to the Wait For Team Data node.</li>
+          <li><strong>The player.</strong> <code>BP_PlayerController</code> carries the local-pawn and run-teardown events, the voice filter keys, the saved-raft levers and the lose screen’s cleanup. On <code>BP_PhysCharacterBase</code> the three per-tick RPCs went unreliable and the other 22 stayed reliable, and its hat components are cleared through the owner. <code>BP_PlayerDeath</code> got a respawn that searches upward for a free capsule instead of forcing the player into the raft.</li>
+          <li><strong>Save containers and cosmetics.</strong> <code>BP_PlayerData</code> and <code>BP_TeamData</code> are the two containers designers fill in. <code>BP_GoblinCustomisation</code> went from a single hat to a worn list, then to replicated looks with OnReps, and the mirror widget followed it.</li>
+          <li><strong>Settings and tools UI.</strong> The graphics rows, preset and “Use recommended settings” in <code>WBP_Settings</code>, the trace capture panel with a caption on every box, the language menu, and the Steamworks launch options that give the test branch a Debug and a Playtest launcher.</li>
+          <li><strong>Content.</strong> 62 streamed chunks moved to sparse volume samples and rebaked, three lever Blueprints that no longer load on clients, the goblin voice filter chain, a water material’s ripple gated against a missing distance field, 24 Blueprints converted to localizable text, and the parts catalog migrated from a Blueprint struct to a native one with its function library repaired by hand.</li>
+          <li><strong>Achievements and the last fixes.</strong> Three fixes and thirteen steps across 24 Blueprints for the achievements: who lit the campfire, who fired the cannon, a boulder that credited the player it landed on. Then the wake node and reliable start in the magic hand, the capture queue in the item preview, the window mode list in settings, the voice rows on the pause menu, and a world-text widget that replaced the baked-font signs.</li>
+        </ul>
+        <p>Most of this started from reading graph dumps of other people’s Blueprints, which is why the dump commandlet exists.</p>
+      </article>
+    </div>
+
+    <nav class="container pager" aria-label="More Raftcraft write-ups">
+      <a href="../performance/"><span>← Previous</span><strong>Performance on the Weakest Machine</strong></a>
+      <a class="pager__next" href="../"><span>Next →</span><strong>Raftcraft overview</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span data-year>2026</span> Ossian Däckfors · Gameplay Programmer</p>
+      <nav aria-label="Footer">
+        <a href="mailto:ossian.dackfors@gmail.com">Email</a>
+        <a href="https://www.linkedin.com/in/ossian-d%C3%A4ckfors-481280120" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

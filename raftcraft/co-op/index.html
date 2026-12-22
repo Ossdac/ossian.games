@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Co-op Without a Dedicated Server · Raftcraft — Ossian Däckfors</title>
+  <meta name="description" content="How Raftcraft keeps a peer-to-peer Steam session alive: resets that keep clients connected, a join gate for late joiners, host migration with the raft intact, and a measured uplink budget.">
+  <link rel="canonical" href="https://ossiandackfors.com/raftcraft/co-op/">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Ossian Däckfors">
+  <meta property="og:title" content="Raftcraft · Co-op Without a Dedicated Server">
+  <meta property="og:description" content="How Raftcraft keeps a peer-to-peer Steam session alive: resets that keep clients connected, a join gate for late joiners, host migration with the raft intact, and a measured uplink budget.">
+  <meta property="og:url" content="https://ossiandackfors.com/raftcraft/co-op/">
+  <meta property="og:image" content="https://ossiandackfors.com/assets/img/raftcraft/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <script src="../../assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../../" aria-label="Ossian Däckfors, home"><span class="brand__mark">OD</span><span class="brand__name">Ossian Däckfors</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="../../#projects">Projects</a>
+        <a href="../../#about">About</a>
+        <a href="../../#contact">Contact</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a class="nav__resume" href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="project-hero project-hero--sub">
+      <div class="container">
+        <a class="back-link" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> Raftcraft</a>
+        <div class="project-hero__body">
+          <span class="eyebrow">Raftcraft · Write-up 01 of 09</span>
+          <h1>Co-op Without a Dedicated Server</h1>
+          <p class="project-hero__lede">Three things kept ending co-op sessions: a wipe disconnected everyone, late joiners fell into a world that wasn’t there yet, and the host quitting ended the game. I fixed them in that order.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="container project-layout">
+      <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
+
+      <article class="prose">
+        <h2>Resets that don’t disconnect everyone</h2>
+        <p>When the party wipes, the server travels back into the level. Over Steam sockets that disconnected every client. There were two causes. The run game mode had never enabled seamless travel, so every reset was a hard travel. The editor also silently turns seamless travel off in play-in-editor unless a console variable says otherwise, so every test until then had been testing hard travel too.</p>
+        <p>Seamless travel brought its own bug. Clients keep replicated actors they don’t own through the travel, so loose build pieces survived as orphans: the raft “exploding into floating boxes”. The game mode now destroys every actor that isn’t safe to carry across, then waits before travelling:</p>
+        <figure class="code" data-lang="C++" data-name="AMultiplayerGameMode::TravelToLevel">
+<pre><code>DestroyTravelUnsafeActors();
+
+// Delayed by wall-clock time, NOT one tick.
+//
+// The destructions above only reach clients when the net driver next flushes,
+// and that runs at NetServerMaxTickRate — 30 Hz by default, so roughly every
+// 33ms. A single frame is 8-16ms, so deferring "one tick" could travel before
+// a single net update had happened, and the close bunches would never be sent.
+// Clients then keep those actors through seamless travel and end up holding
+// orphans.
+FTimerHandle TravelHandle;
+GetWorldTimerManager().SetTimer(TravelHandle,
+    FTimerDelegate::CreateWeakLambda(this, [this, TravelURL]()
+    {
+        UWorld* DeferredWorld = GetWorld();
+        if (!DeferredWorld || !DeferredWorld-&gt;ServerTravel(TravelURL))
+        {
+            UE_LOG(LogTemp, Error, TEXT("ServerTravel to '%s' failed."), *TravelURL);
+            bIsTravelling = false;
+        }
+    }), TravelDestructionReplicationDelay, false);</code></pre>
+          <figcaption>From MultiplayerGameMode.cpp, comment shortened and call rewrapped. The delay is 0.3 s, hidden behind the lose screen.</figcaption>
+        </figure>
+        <p>Resetting in place, without travel, was the alternative. I estimated 45–55 reset handlers, weeks of work, against half a day to harden travel, and wrote the comparison up for the team. Per-player state that has to outlive the level (colour, last position, which raft you were standing on) lives in a game-instance subsystem keyed by Steam id, and is applied from both login paths, because seamless travel never calls <code>PostLogin</code>. That’s why colours used to reset.</p>
+
+        <h2>Late join: no pawn before the host’s state</h2>
+        <p>A joining client checks, every 0.1&nbsp;seconds, that each of these has arrived before it tells the server it’s ready:</p>
+        <ol class="flow" aria-label="Join readiness checks">
+          <li><span class="flow__k">Game state</span><span class="flow__v">and a valid session id</span></li>
+          <li><span class="flow__k">Team data</span><span class="flow__v">as published by the host</span></li>
+          <li><span class="flow__k">World</span><span class="flow__v">every streamed chunk loaded and visible</span></li>
+          <li><span class="flow__k">Raft</span><span class="flow__v">the player’s raft welded and settled</span></li>
+        </ol>
+        <p>Chunks were spawned with multicasts, which only reach players who are already connected, so I added a replicated list of settled chunks that a late joiner streams from, matched by instance name so it’s safe to apply twice. Each blocker is logged once, and after 15&nbsp;seconds the player joins anyway, with an error in the log.</p>
+        <p>Designers decide what happens when a player is ready: <code>BP_RunGameMode</code> overrides <code>HandleJoinReady</code> to read team data and decide whether to regenerate the world. They can’t spawn a pawn too early by accident:</p>
+        <figure class="code" data-lang="C++" data-name="ARunGameMode (RunGameMode.h)">
+<pre><code>/**
+ * The two pawn-spawning entry points, overridden for one reason: to put
+ * "no pawn before this machine has the host's state" somewhere a Blueprint
+ * cannot get around it.
+ *
+ * Everything else in the spawn path — PlayerCanRestart, HandleStartingNewPlayer,
+ * MustSpectate, SpawnDefaultPawnFor — is a BlueprintNativeEvent, so a Blueprint
+ * override REPLACES the C++ version and one missing Parent call would take the
+ * gate with it, silently. These two are plain virtuals that Blueprint can call
+ * but not override, so the rule holds whatever is done above them.
+ */
+virtual void RestartPlayerAtPlayerStart(AController* NewPlayer,
+    AActor* StartSpot) override;
+virtual void RestartPlayerAtTransform(AController* NewPlayer,
+    const FTransform&amp; SpawnTransform) override;</code></pre>
+        </figure>
+        <p>The first version started the check from <code>HandleStartingNewPlayer</code>. A day later I moved it, because that event is one Blueprint can override, and an override without the parent call would have stopped the check from starting while the hard gate kept refusing the player for good.</p>
+        <p>One case only showed up once people joined real sessions late: a player who arrived after the raft had set off got a start in the lair and was killed by the straying countdown. Once a raft has been activated, a joiner now spawns above its deck and is held there as after a death. The stat tracker counts that hold as a death, so joining late is never a deathless run.</p>
+        <figure class="fig fig--wide">
+          <div class="fig__frame"><img src="../../assets/img/raftcraft/level-start.jpg" alt="A goblin in a stone lair at the start of a level, under the objective text Transport and protect the keystone!" width="1600" height="900" loading="lazy"></div>
+          <figcaption>The start of a level. A player who joins here arrives into an existing streamed world, a published team state and a raft that’s already built.</figcaption>
+        </figure>
+
+        <h2>Host migration</h2>
+        <p>In a listen-server game the host leaving normally ends the session. Here the run continues: same run, same streamed world, same raft, with riders put back on its deck.</p>
+        <ol class="flow" aria-label="Host migration">
+          <li><span class="flow__k">Hold</span><span class="flow__v">0.5 s of host silence freezes physics</span></li>
+          <li><span class="flow__k">Elect</span><span class="flow__v">after 5 s, every machine picks the same successor</span></li>
+          <li><span class="flow__k">Hand off</span><span class="flow__v">the new host opens a tagged session; the rest join it</span></li>
+          <li><span class="flow__k">Resume</span><span class="flow__v">same run, same world, the raft rebuilt and re-posed</span></li>
+        </ol>
+        <ul>
+          <li><strong>Hold.</strong> A client that hears nothing from the host for half a second freezes every simulated body: physics replication off, velocities saved, bodies kinematic. Putting them to sleep would not hold, because a sleeping body wakes at the first contact, which on a deck with a player on it is immediately. Input is disabled too. It’s fully reversible, so an ordinary network hiccup recovers without anyone falling into the lava.</li>
+          <li><strong>Mirror ahead of time.</strong> During play the host keeps every client up to date with what a successor would need: run index and session id, the world-generation history and settled chunk layout, platform poses every two seconds, and a connection table. Each machine also snapshots the raft and the host’s team data itself, so nothing depends on one last message arriving.</li>
+          <li><strong>Elect without talking.</strong> After five seconds, each machine picks a successor from its own copy of the table. The timer lives on the game instance, because the engine has already started tearing the world down.</li>
+          <li><strong>Resume.</strong> The new host republishes the same run index, so no machine sees a run boundary, adopts the stored chunk layout if it was recorded for this map, rebuilds the raft from the snapshot without charging for it, and restores each platform’s pose once the world has streamed in. Platforms stay parked until the returning players are back, for up to 20 seconds.</li>
+        </ul>
+        <figure class="fig fig--wide">
+          <div class="fig__frame"><img src="../../assets/img/raftcraft/raft-swim.jpg" alt="A goblin swimming in a blue river, looking at the party’s raft drifting away downstream" width="1600" height="900" loading="lazy"></div>
+          <figcaption>Falling off is part of the game. Which raft each player is standing on is mirrored to every client, so after a host change riders are put back on their own deck.</figcaption>
+        </figure>
+        <figure class="code" data-lang="C++" data-name="FConnectionQuality::PickSuccessor">
+<pre><code>// Ranks on identity, not connection. The table replicates as one atomic
+// TArray, so a machine holds version N or N-1 of the whole thing — and a ping
+// ordering changes with every sample, so two machines one version apart would
+// elect different hosts and split the party. An id ordering only moves when
+// somebody joins or leaves.
+FString FConnectionQuality::PickSuccessor(
+    const TArray&lt;FConnectionQualitySample&gt;&amp; Samples)
+{
+    const FString* Best = nullptr;
+
+    for (const FConnectionQualitySample&amp; Sample : Samples)
+    {
+        // An id the platform could not supply is one no two machines would
+        // agree on, so it is not a candidate.
+        if (Sample.PlayerId.IsEmpty())
+        {
+            continue;
+        }
+
+        // Case-sensitive on purpose: the comparison has to mean the same thing
+        // on every machine.
+        if (Best == nullptr ||
+            Sample.PlayerId.Compare(*Best, ESearchCase::CaseSensitive) &lt; 0)
+        {
+            Best = &amp;Sample.PlayerId;
+        }
+    }
+
+    return Best != nullptr ? *Best : FString();
+}</code></pre>
+          <figcaption>The header comment from ConnectionQuality.h moved above the function; comments shortened. Ping and loss are still sampled, but they don’t decide the order.</figcaption>
+        </figure>
+        <p>The platform poses took three tries. Applying them in <code>BeginPlay</code> was too early, because assemblies weld after construction. Applying them on a migration flag failed because the flag was gone before streamed platforms existed. The version that works samples continuously and merges by platform key. The presence of a record is the signal, and each one is used once.</p>
+        <p>The freeze in step one exists because of what I found on 4 September chasing a raft that tilted and sped up after the host dropped. Unreal 5.8’s physics replication LOD keeps extrapolating a stale target for as long as the host is silent, and every frame overwrites the counter that is supposed to cap that extrapolation, so every replicated body accelerates away from where it was. Locking the platform’s rotation did nothing, because the correction writes rotation straight past the constraints. Holding the bodies kinematic was the only thing that worked.</p>
+        <p>The first full run was on 16 September: three machines over Steam, the host killed from Task Manager. Both clients had captured the raft on their own, 24 parts each, matching the host’s last capture; the outage guard froze 109 bodies half a second after the host went quiet; the lowest id won the election; the second player was back 8.7&nbsp;seconds after the loss; and all 13 team variables came through with none unplaced. No crashes.</p>
+        <p>The Steam tests of November found the cases a clean kill doesn’t cover:</p>
+        <ul>
+          <li><strong>A host who comes back</strong> was being restored to their old position as if they were a returning client. They are now an ordinary late joiner, and unused return claims expire at the run boundary.</li>
+          <li><strong>A player restored 68 metres off,</strong> through a cave wall and into the lava. Every machine had been sampling its own copy of everyone’s pawn, so the elected host restored a teammate from a copy that had extrapolated away in the half second before the freeze. Each client now captures its own pose when the host goes quiet and sends it with its ready report, the same way the raft is captured.</li>
+          <li><strong>Doubled parts.</strong> A raft of 73 parts with 15 loose beside it came back as 73 with 66 loose: the snapshot rebuild skipped the claim against the lair’s free materials, which the reloaded lair then handed out again in full.</li>
+          <li><strong>A reconnect notice</strong> covers the gap from host loss to being back in a session. It blocks input and can be cancelled by holding Escape, which also stops the session search, where before there was a frozen screen and no way out.</li>
+        </ul>
+
+        <h2>What the host’s uplink is spent on</h2>
+        <p>In a three-player Steam test the voice went choppy and then both clients dropped. The host log had 5,675 “network saturated” warnings, about sixty a second from the instant the second player joined, and both clients timed out at the four-second limit I had set for host migration. Voice failed first because it is unreliable and lowest priority, and the game still looked alive while it did. Underneath was the engine’s default ceiling of 100,000 bytes a second per connection, which the project had never set. I raised it tenfold that day to keep the test alive, then took the override out again, because the replacement has to be a number you can defend, and that needs measured demand.</p>
+        <figure class="fig viz">
+          <div class="fig__frame viz__frame">
+            <div class="viz__scroll"><svg class="viz__svg" viewBox="0 0 720 160" role="img" aria-label="Bar chart of the host’s outgoing bytes per connection in a three-player Steam test: loose build pieces 43%, players 22%, loot 19%, packet envelope 11%, welded raft members 2%."><line class="viz__grid viz__base" x1="220" x2="220" y1="4" y2="150"/><text class="viz__tick" x="212" y="23" text-anchor="end">Loose build pieces</text><rect class="viz__s1" x="220" y="10" width="207.4" height="18" rx="2"/><text class="viz__note" x="434" y="23">43.2% · 41.3 KB/s</text><text class="viz__tick" x="212" y="53" text-anchor="end">Players (pawns, net physics)</text><rect class="viz__s1" x="220" y="40" width="104.6" height="18" rx="2"/><text class="viz__note" x="331" y="53">21.8% · 20.8 KB/s</text><text class="viz__tick" x="212" y="83" text-anchor="end">Loot</text><rect class="viz__s1" x="220" y="70" width="93.1" height="18" rx="2"/><text class="viz__note" x="320" y="83">19.4% · 18.5 KB/s</text><text class="viz__tick" x="212" y="113" text-anchor="end">Packet envelope</text><rect class="viz__s1" x="220" y="100" width="52.8" height="18" rx="2"/><text class="viz__note" x="279" y="113">11.0% · 10.5 KB/s</text><text class="viz__tick" x="212" y="143" text-anchor="end">Welded raft members</text><rect class="viz__s1" x="220" y="130" width="11" height="18" rx="2"/><text class="viz__note" x="238" y="143">2.3% · 2.2 KB/s</text></svg></div>
+            <details class="viz__table">
+              <summary>Show the data</summary>
+              <table>
+                <thead><tr><th>What</th><th>Share</th><th>KB/s</th></tr></thead>
+                <tbody>
+                <tr><td>Loose build pieces</td><td>43.2%</td><td>41.3</td></tr>
+                <tr><td>Players (pawn, network physics, controller and state)</td><td>21.8%</td><td>20.8</td></tr>
+                <tr><td>Loot</td><td>19.4%</td><td>18.5</td></tr>
+                <tr><td>Packet envelope (bunch headers, GUIDs, new actors)</td><td>11.0%</td><td>10.5</td></tr>
+                <tr><td>Welded raft members (21 classes)</td><td>2.3%</td><td>2.2</td></tr>
+                </tbody>
+              </table>
+            </details>
+          </div>
+          <figcaption>The host’s outgoing traffic for one connection over 222 seconds of a packaged three-player build, measured with Network Insights. 101 KB/s per connection with voice and headers, already at the ceiling.</figcaption>
+        </figure>
+        <p>The cost comes from count times frequency: every class costs only 19–44 bytes per update and the largest single class is 10% of the total. So the levers, in order, are distance culling (the project had none, every loose piece sat at the engine’s default 150&nbsp;m relevance), then update rate, then the network physics component as the one concentrated cost. Welded raft members are nearly free, which confirmed the new build system’s decision to stop replicating movement for them. A fourth player adds 7% per connection and 61% to the host’s total, 307&nbsp;KB/s. The defensible ceiling from those numbers was 150,000, 38% over four-player demand; the project ships 250,000, set by the teammate who tunes the netcode, with the client-side key raised to match, which the measurement had shown is the one that actually binds. The runbook for repeating the measurement is in the repository, including the three traps that cost two captures: the columns are bits, anything that existed before the trace started lands in an unattributed bucket, and nested rows double count if you sum across levels.</p>
+      </article>
+    </div>
+
+    <nav class="container pager" aria-label="More Raftcraft write-ups">
+      <a href="../"><span>← Previous</span><strong>Raftcraft overview</strong></a>
+      <a class="pager__next" href="../run-flow/"><span>Next →</span><strong>Runs That Never Reload the Map</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span data-year>2026</span> Ossian Däckfors · Gameplay Programmer</p>
+      <nav aria-label="Footer">
+        <a href="mailto:ossian.dackfors@gmail.com">Email</a>
+        <a href="https://www.linkedin.com/in/ossian-d%C3%A4ckfors-481280120" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

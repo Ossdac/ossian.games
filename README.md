@@ -9,6 +9,7 @@ so it runs on GitHub Pages, Netlify, Cloudflare Pages, or any web server without
 ```
 index.html                  Home: hero, projects, about, contact (#projects, #about, #contact)
 raftcraft/index.html        One folder per project, so URLs are /raftcraft/ etc.
+raftcraft/<topic>/index.html  Raftcraft's longer write-ups (co-op, run-flow, saves, netcode, ...)
 time-to-breach/index.html   Projects are ordered newest first: Raftcraft, Time to Breach,
 thrall/index.html           Thrall, Scapegoat, Voxel Generator
 scapegoat/index.html
@@ -67,6 +68,14 @@ colours in that order; they're checked for colour-blind separation) and the same
 `<details>` table.
 
 Every page ends with Results and What I'd Change. Keep claims to things the code actually does.
+
+Raftcraft is the exception in two ways. Results is its first section, so a reader who stops after
+a minute has seen it. And the page is an overview of about 3,000 words: each section links to a
+longer write-up in a sub-folder (`raftcraft/co-op/`, `raftcraft/run-flow/` and so on), listed under
+"More From the Project" as `nav.dives` link cards. A write-up uses the `project-hero--sub` header,
+paths that start `../../`, and a pager that walks the write-ups in order. To add one, copy an
+existing write-up, add its card to `raftcraft/index.html`, and update the "Write-up NN of NN"
+line and the pager links in the others.
 
 ## Images
 

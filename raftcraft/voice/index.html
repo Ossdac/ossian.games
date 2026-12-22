@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice Chat Over Steam · Raftcraft — Ossian Däckfors</title>
+  <meta name="description" content="Proximity voice chat in Raftcraft over Steam: the engine’s VOIP wired on the player state, a goblin filter each listener can switch off, crashes during travel, and per-player volume.">
+  <link rel="canonical" href="https://ossiandackfors.com/raftcraft/voice/">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Ossian Däckfors">
+  <meta property="og:title" content="Raftcraft · Voice Chat Over Steam">
+  <meta property="og:description" content="Proximity voice chat in Raftcraft over Steam: the engine’s VOIP wired on the player state, a goblin filter each listener can switch off, crashes during travel, and per-player volume.">
+  <meta property="og:url" content="https://ossiandackfors.com/raftcraft/voice/">
+  <meta property="og:image" content="https://ossiandackfors.com/assets/img/raftcraft/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <script src="../../assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../../" aria-label="Ossian Däckfors, home"><span class="brand__mark">OD</span><span class="brand__name">Ossian Däckfors</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="../../#projects">Projects</a>
+        <a href="../../#about">About</a>
+        <a href="../../#contact">Contact</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a class="nav__resume" href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="project-hero project-hero--sub">
+      <div class="container">
+        <a class="back-link" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> Raftcraft</a>
+        <div class="project-hero__body">
+          <span class="eyebrow">Raftcraft · Write-up 07 of 09</span>
+          <h1>Voice Chat Over Steam</h1>
+          <p class="project-hero__lede">Three earlier attempts at proximity voice were parked in Legacy rather than deleted, since none of them were mine. The version that shipped uses the engine’s own VOIP, wired where it can’t be forgotten, plus a goblin filter that each listener can switch off.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="container project-layout">
+      <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
+
+      <article class="prose">
+        <h2>What shipped</h2>
+        <ul>
+          <li><strong>The talker lives on the player state.</strong> The first attempt put it on a component a designer had to remember to add, and that is how it died. The state re-points it at whichever pawn it owns, from the three events that arrive in no fixed order. Nothing in the engine registers a local talker, so the game does, on the first key press. First proof over Steam was on 9 September, two machines, and the first run was silent: a talker with attenuation but nothing to attach to plays nothing at all.</li>
+          <li><strong>Push to talk is one config key,</strong> and the project had it in the wrong ini, where the engine never read it. Moving it was the whole fix, and a second key in the same section had been ignored for the same reason.</li>
+          <li><strong>The goblin filter is applied at playback, per listener.</strong> A project setting maps a tag to a source effect chain (the one in the game is ring modulation, a waveshaper and a filter, which I built), the player’s choice replicates on their state like their colour, and each machine decides whether to apply it, so any player can make everyone sound normal for themselves. The engine only assigns non-null settings, so the off switch has to be an empty chain asset, never null, or the filter stays on.</li>
+        </ul>
+        <h2>Travel kept breaking it</h2>
+        <p>A four-player test in which every death crashed every client turned out to be a voice packet decoded during the travel: the engine creates a synth component for it on the world being torn down, and garbage collection reaches it after the scene is gone. My first sweep ran at the start of travel and missed packets that arrived 24&nbsp;milliseconds later; the one that works runs from the world-cleanup delegate and filters on the world the delegate hands over, because by then the kept actors have already been moved into the new world and <code>GetWorld()</code> lies. That fix then muted every client after a travel: the old controller’s End Play unregistered the talker 76&nbsp;milliseconds after the new world had armed it, so the release now checks first whether the controller has been superseded. And a listen server never re-registered remote talkers after a travel at all, because the engine only does that at login; the player state now does it itself.</p>
+
+        <h2>Silence that was a limiter</h2>
+        <p>In early November the audio team reported that nobody could be heard since a settings change. Two Blueprint mistakes in my own rewire were real, a console command built without its space and a saved default of zero, and fixing them changed nothing. So I pushed a 440&nbsp;Hz test tone through the engine’s own voice path in a headless session and recorded each stage. The tone was generated and routed correctly; the voice submix put out exact digital zeros; only the reverb send reached the master, which was the audio team’s complaint word for word: wet only. The submix carried a multiband limiter with no bands, and in 5.8 an empty multiband compressor returns before it has set its frame size, so its pass-through copies zero bytes. One band in the preset fixed it. The tone, a submix recorder and an on-screen readout of every talker stayed in as development commands.</p>
+
+        <h2>Volume per player</h2>
+        <ul>
+          <li><strong>The player’s own mic.</strong> Gain, a choice of capture device, and a threshold slider with a live level meter. The noise gate measures the raw mic before gain, so gain can’t open a quiet mic, and Windows capture applies gain without a clamp: past full scale the samples wrap, and louder becomes broken and quieter. The readout warns before that.</li>
+          <li><strong>Everyone else.</strong> A slider per player that multiplies the overall voice volume, in settings and on the pause menu’s player list. The engine’s voice settings have no volume field, so the value is applied to that player’s voice component each time they start talking, takes effect mid-sentence, and is saved by player id, so a rejoin or the next session restores it. Both lists follow joins and leaves on every machine.</li>
+          <li><strong>Who is talking.</strong> Talking state per player is exposed to Blueprint with a change event, from local capture and from each remote talker’s amplitude against the noise gate.</li>
+        </ul>
+      </article>
+    </div>
+
+    <nav class="container pager" aria-label="More Raftcraft write-ups">
+      <a href="../achievements/"><span>← Previous</span><strong>Steam Stats, Cosmetics and Achievements</strong></a>
+      <a class="pager__next" href="../performance/"><span>Next →</span><strong>Performance on the Weakest Machine</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span data-year>2026</span> Ossian Däckfors · Gameplay Programmer</p>
+      <nav aria-label="Footer">
+        <a href="mailto:ossian.dackfors@gmail.com">Email</a>
+        <a href="https://www.linkedin.com/in/ossian-d%C3%A4ckfors-481280120" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

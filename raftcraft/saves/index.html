@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Saves and Saved Rafts · Raftcraft — Ossian Däckfors</title>
+  <meta name="description" content="Raftcraft’s save system: designers choose a lifetime per variable in a dropdown, permanent data goes to Steam Cloud, corrupt saves are quarantined, and the saved raft is kept under the 64 KB bunch limit.">
+  <link rel="canonical" href="https://ossiandackfors.com/raftcraft/saves/">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Ossian Däckfors">
+  <meta property="og:title" content="Raftcraft · Saves and Saved Rafts">
+  <meta property="og:description" content="Raftcraft’s save system: designers choose a lifetime per variable in a dropdown, permanent data goes to Steam Cloud, corrupt saves are quarantined, and the saved raft is kept under the 64 KB bunch limit.">
+  <meta property="og:url" content="https://ossiandackfors.com/raftcraft/saves/">
+  <meta property="og:image" content="https://ossiandackfors.com/assets/img/raftcraft/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <script src="../../assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../../" aria-label="Ossian Däckfors, home"><span class="brand__mark">OD</span><span class="brand__name">Ossian Däckfors</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="../../#projects">Projects</a>
+        <a href="../../#about">About</a>
+        <a href="../../#contact">Contact</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a class="nav__resume" href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="project-hero project-hero--sub">
+      <div class="container">
+        <a class="back-link" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> Raftcraft</a>
+        <div class="project-hero__body">
+          <span class="eyebrow">Raftcraft · Write-up 03 of 09</span>
+          <h1>Saves and Saved Rafts</h1>
+          <p class="project-hero__lede">Every saved variable in Raftcraft has one of three lifetimes, and designers choose it in a dropdown. The party’s raft is stored in the same data, and its size once took a session down.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="container project-layout">
+      <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
+
+      <article class="prose">
+        <h2>Saves That Survive Travel and Host Changes</h2>
+        <p class="lead">Designers add variables to two Blueprints, <code>BP_TeamData</code> and <code>BP_PlayerData</code>, and pick each one’s lifetime from the Category dropdown: Run, Session or Permanent. No save code is involved.</p>
+        <p>In the game today, <code>BP_TeamData</code> holds 17 variables (money, remaining lives, unlocked lairs, beaten biomes, saved parts), all Run or Session. <code>BP_PlayerData</code> holds 27, nearly all Permanent: volumes, camera settings, language, XP and pending rewards, and the goblin’s hats, face and ears.</p>
+        <ol class="flow" aria-label="Save lifetimes">
+          <li><span class="flow__k">Run</span><span class="flow__v">Cleared when the party starts a new attempt</span></li>
+          <li><span class="flow__k">Session</span><span class="flow__v">Cleared when a new game session starts</span></li>
+          <li><span class="flow__k">Permanent</span><span class="flow__v">Player data only; written to disk and Steam Cloud</span></li>
+        </ol>
+
+        <h3>A dropdown that decides the lifetime</h3>
+        <p>Category is editor-only metadata, so a packaged build can’t read it. When a save container Blueprint compiles, it walks the properties the Blueprint declared, parses each Category and bakes a name-to-lifetime map into the class default object, which is cooked with the asset. C++ members are skipped by their declaring class, so engine machinery can’t end up in a save. A Category that isn’t one of the three is filed as None and the designer gets a toast in the editor, because treating a typo as Run would wipe something they meant to keep.</p>
+        <figure class="code" data-lang="C++" data-name="USaveContainer::ParseLifetime">
+<pre><code>ESaveLifetime USaveContainer::ParseLifetime(const FString&amp; CategoryText)
+{
+    // A Category can be a path like "Save|Run", so only the last segment
+    // decides the bucket.
+    FString Leaf = CategoryText;
+    int32 SeparatorIndex = INDEX_NONE;
+    if (CategoryText.FindLastChar(TEXT('|'), SeparatorIndex))
+    {
+        Leaf = CategoryText.Mid(SeparatorIndex + 1);
+    }
+
+    Leaf.TrimStartAndEndInline();
+
+    // FString comparison is case-insensitive, so "run" works as well as "Run".
+    if (Leaf == TEXT("Run"))       { return ESaveLifetime::Run; }
+    if (Leaf == TEXT("Session"))   { return ESaveLifetime::Session; }
+    if (Leaf == TEXT("Permanent")) { return ESaveLifetime::Permanent; }
+
+    // Not chosen yet means Run, so nothing quietly accumulates.
+    if (Leaf.IsEmpty() || Leaf == TEXT("Default")) { return ESaveLifetime::Run; }
+
+    // A typo must stay distinct: reading it as Run would wipe a variable
+    // somebody meant to keep.
+    return ESaveLifetime::None;
+}</code></pre>
+          <figcaption>From SaveContainer.cpp, with two comments rewrapped to fit.</figcaption>
+        </figure>
+
+        <h3>Who owns which data</h3>
+        <ul>
+          <li><strong>Team data belongs to the host.</strong> It replicates to clients as a subobject of the game state and never touches disk. On a client, a write guard snapshots the host’s values when they arrive and, after each frame’s actors tick, reverts any local Blueprint write, logging it once. A replicated revision counter lets late joiners tell real values from untouched defaults, and an async <code>Wait For Team Data</code> node replaced the delay nodes Blueprints had been using.</li>
+          <li><strong>Player data belongs to the player’s machine.</strong> It is never replicated, and ticking Replicated on a player variable is flagged at compile time. My first version had clients publish their permanent data to the server; a week later I removed that, so a player’s save never leaves their machine and anything others need to see lives in team data or live game state.</li>
+          <li><strong>Boundaries come from the session id and run index.</strong> A boundary is any <em>change</em> in either, up or down, because joining a different host can give you a lower run index. Repeats are ignored, so a host change or a reconnect that republishes the same pair clears nothing. Permanent data is saved before anything is cleared.</li>
+        </ul>
+
+        <h3>Steam Cloud and corrupt saves</h3>
+        <ul>
+          <li><strong>One variable at a time.</strong> Permanent data is written per variable, keyed by name, so renaming or retyping one variable in a later patch loses only that variable, and the load reports which.</li>
+          <li><strong>Cloud first, decided once.</strong> The shipping build saves to Steam Cloud through the synchronous remote-storage API, so it also works during shutdown. Whether to use the cloud is decided on the first read and fixed for the rest of the process. Otherwise a load that ran before Steam was up could be followed by a write once it was, putting an empty save over the player’s real one.</li>
+          <li><strong>Quarantine.</strong> A save that won’t load is copied byte-for-byte to a local <code>_Unreadable</code> slot (never the cloud, which would spend the player’s quota) and the original is removed, so the same bad file doesn’t fail every launch on every machine. If the copy fails, all writes stop for the session so the only copy survives.</li>
+          <li><strong>Rescue.</strong> A save written before Steam Cloud was switched on is uploaded before the first cloud read, so playtesters’ existing saves didn’t look wiped.</li>
+          <li><strong>Moving a save.</strong> Added the week after release: a pair of debug bindings exports a player’s permanent data and imports it again, each behind a confirmation prompt, and an import backs up what it replaces.</li>
+        </ul>
+
+        <h2>Saved Rafts and the 64 KB Limit</h2>
+        <p class="lead">The party’s raft carries over from one lair to the next. A teammate built the first version; I moved its storage into team data, so host migration carries it and clients can read it, and then it broke a real session.</p>
+        <p>In a three-player playtest, six stored rafts added up to 71,989 bytes. Team data replicates as part of the game state, a reliable bunch can’t be larger than 65,536 bytes (its size field is 16 bits) and can’t be split, so the engine refused the whole bunch. The run index was in the same bunch, so every client stopped receiving run boundaries and lost control of their character for the rest of the session.</p>
+        <ul>
+          <li>Only the most recent raft was ever read, so storage became a single raft.</li>
+          <li>Each capture is measured with the save archive before it’s published: refused at 65,536 bytes with a clear error and the previous raft kept, and a warning from 32,768. Real rafts are 36–64 parts; the largest measured 39,493 bytes.</li>
+          <li>A capture identical to the stored raft isn’t republished. Players pull the save lever again and again, and those republishes had been most of this data’s network traffic.</li>
+          <li>Four automation tests pin the limits, including a real 64-part raft and the six-raft payload from that playtest.</li>
+          <li>In November the stored raft got its own wire format, a palette of part classes plus quantised poses, and the limits are checked against that measured size. Pose records carry their run index, after a test in which the lever appeared to do nothing: it had put the raft at the previous run’s pose.</li>
+        </ul>
+        <p>Rebuilding a saved raft costs money for every part the level’s material shop didn’t already provide. The bill is a pure function that takes the free stock as an argument, because that pool only exists on the host, and a client reading it would price every part. The stock is replicated on the rebuild pad, so host and client show the same price. In Blueprint, the designer’s lever is just <code>BaseCost + CostPerPart × GetRebuildUnaccountedPartCount</code>.</p>
+        <figure class="code" data-lang="C++" data-name="USavedPlatformLibrarySubsystem::ComputeRebuildBill">
+<pre><code>// What the material shop put in this level and nobody has used yet. Comes
+// in as an argument rather than being read off UFreeMaterialPoolSubsystem,
+// because that pool only exists on the host: a client reading it would find
+// it empty and price every single part.
+TMap&lt;UClass*, int32&gt; FreeByClass;
+FreeByClass.Reserve(FreeStock.Num());
+for (const FFreeMaterialStock&amp; Entry : FreeStock)
+{
+    if (Entry.PartClass != nullptr)
+    {
+        FreeByClass.FindOrAdd(Entry.PartClass.Get()) += Entry.Count;
+    }
+}
+
+for (const TPair&lt;UClass*, int32&gt;&amp; Pair : NeededByClass)
+{
+    FSavedPartBillLine&amp; Line = Bill.Lines.AddDefaulted_GetRef();
+    Line.PartClass = Pair.Key;
+    Line.NeededCount = Pair.Value;
+    Line.FreeAvailable = FreeByClass.FindRef(Pair.Key);
+    Line.UnaccountedCount = FMath::Max(0, Line.NeededCount - Line.FreeAvailable);
+    Bill.UnaccountedPartCount += Line.UnaccountedCount;
+}</code></pre>
+          <figcaption>Condensed from SavedPlatformLibrarySubsystem.cpp, comments rewrapped.</figcaption>
+        </figure>
+        <figure class="fig fig--wide">
+          <div class="fig__frame"><img src="../../assets/img/raftcraft/raft-lava.jpg" alt="Two goblins on a raft of dark planks built out from the keystone’s glowing circle, floating on a lake of lava under a giant skull" width="1600" height="900" loading="lazy"></div>
+          <figcaption>A raft on the lava, built out from the keystone’s circle: the structure the save and rebuild path carries from lair to lair.</figcaption>
+        </figure>
+      </article>
+    </div>
+
+    <nav class="container pager" aria-label="More Raftcraft write-ups">
+      <a href="../run-flow/"><span>← Previous</span><strong>Runs That Never Reload the Map</strong></a>
+      <a class="pager__next" href="../netcode/"><span>Next →</span><strong>A Raft Any PC Can Host</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span data-year>2026</span> Ossian Däckfors · Gameplay Programmer</p>
+      <nav aria-label="Footer">
+        <a href="mailto:ossian.dackfors@gmail.com">Email</a>
+        <a href="https://www.linkedin.com/in/ossian-d%C3%A4ckfors-481280120" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

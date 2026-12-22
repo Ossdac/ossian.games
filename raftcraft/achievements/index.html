@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steam Stats, Cosmetics and Achievements · Raftcraft — Ossian Däckfors</title>
+  <meta name="description" content="Raftcraft’s achievements and cosmetics: gameplay tags mapped to Steam stats, run-scoped resets in the right order, unlock rules for 140 cosmetics, stackable hats and all 35 achievements.">
+  <link rel="canonical" href="https://ossiandackfors.com/raftcraft/achievements/">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Ossian Däckfors">
+  <meta property="og:title" content="Raftcraft · Steam Stats, Cosmetics and Achievements">
+  <meta property="og:description" content="Raftcraft’s achievements and cosmetics: gameplay tags mapped to Steam stats, run-scoped resets in the right order, unlock rules for 140 cosmetics, stackable hats and all 35 achievements.">
+  <meta property="og:url" content="https://ossiandackfors.com/raftcraft/achievements/">
+  <meta property="og:image" content="https://ossiandackfors.com/assets/img/raftcraft/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <script src="../../assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../../" aria-label="Ossian Däckfors, home"><span class="brand__mark">OD</span><span class="brand__name">Ossian Däckfors</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="../../#projects">Projects</a>
+        <a href="../../#about">About</a>
+        <a href="../../#contact">Contact</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a class="nav__resume" href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="project-hero project-hero--sub">
+      <div class="container">
+        <a class="back-link" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> Raftcraft</a>
+        <div class="project-hero__body">
+          <span class="eyebrow">Raftcraft · Write-up 06 of 09</span>
+          <h1>Steam Stats, Cosmetics and Achievements</h1>
+          <p class="project-hero__lede">Gameplay reports what happened (a jump, a level finished without building) as a gameplay tag. Project settings map tags to Steam stats, and Steam’s own progress thresholds unlock the achievements.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="container project-layout">
+      <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
+
+      <article class="prose">
+        <h2>From my own ledger to Steam stats</h2>
+        <div class="compare">
+          <div>
+            <h5>August: my own ledger</h5>
+            <p>Achievements were DataTable rows, and a local ledger was the source of truth with Steam and Epic as mirrors, so it worked in the editor and offline. It had per-run and compound achievements and progress toasts, and generated the Steam ini.</p>
+          </div>
+          <div>
+            <h5>September: Steam is the truth</h5>
+            <p>The local cache and Steam ended up fighting each other, so I replaced it. Counts now live only in Steam stats, written through <code>ISteamUserStats</code>. The local cache, the achievement queries and the ini generator are gone, and the code shrank by more than a third.</p>
+          </div>
+        </div>
+        <ul>
+          <li><strong>One machine counts for one player.</strong> A report always means “this happened to me”. A team event goes to the host, which multicasts it so every machine reports it for its own player.</li>
+          <li><strong>Reads guard writes.</strong> Adding to a stat reads it first, and a failed read means no write, so a total Steam hasn’t loaded yet is never overwritten with a made-up one.</li>
+          <li><strong>Resets in the right order.</strong> Run-scoped stats reset at the save system’s boundaries: store, zero, store again. Steam evaluates unlocks when stats are stored, so zeroing a peak before it’s stored would silently skip the achievement.</li>
+        </ul>
+        <figure class="code" data-lang="C++" data-name="USteamStatSubsystem::ApplyResetScopes">
+<pre><code>// MANDATORY, and first. Steam evaluates achievement auto-unlock at StoreStats,
+// not at SetStat, so a run-scoped stat zeroed before its peak has been stored
+// is a threshold that silently never fires.
+StoreNow();
+
+for (const FSteamStatBinding&amp; Binding : FlatBindings)
+{
+    const bool bMatches =
+        (Binding.Reset == ESteamStatReset::Session &amp;&amp; bClearSession)
+        || (Binding.Reset == ESteamStatReset::Run &amp;&amp; bClearRunScope);
+
+    if (bMatches &amp;&amp; FSteamStatStore::TrySetStat(Binding.SteamStatName, 0))
+    {
+        bUnstoredChanges = true;
+    }
+}
+
+// Store the zeros. Without this they never leave the process.
+StoreNow();</code></pre>
+          <figcaption>Condensed from SteamStatSubsystem.cpp: the counter and the session-implies-run flag are left out.</figcaption>
+        </figure>
+        <p>The designers’ achievement list was five sentences, like “travel x metres on just the default raft”. The rules I set for them: a streak lives inside one run and resets on any weld, loose parts on the deck are fine, distance is measured in the horizontal plane so falling off doesn’t count, and the raft is measured once on the host as a team stat so everyone aboard gets credit. A server-only tracker component on the raft samples it twice a second with a teleport cap and reports growth of the record rather than every sample, which is what makes Steam’s 30-second upload throttle safe to live with. In October 13 stats were bound, all of them wired by the designers in project settings. At release there are 37, behind 35 achievements.</p>
+        <h2>Cosmetic unlocks</h2>
+        <p>Cosmetics build on both systems. A designer can lock any row of a cosmetics DataTable behind a Steam achievement, a stat reaching a value, or an <code>Unlock.*</code> tag fired from Blueprint; in the released game 110 cosmetics unlock through tags and 28 through achievements. Unlocks are checked whenever a stat changes or Steam stores stats, saved straight away as permanent player data, and handed to the UI once, so a popup and the end-of-run screen never both show the same hat. The editor gets a one-line picker for table and row.</p>
+        <figure class="fig fig--pair">
+          <div class="fig__frame">
+            <img src="../../assets/img/raftcraft/cosmetics-unlocked.jpg" alt="Goblin customisation screen with a grid of hats such as a crown, a cap and bunny ears" width="1200" height="675" loading="lazy">
+            <img src="../../assets/img/raftcraft/cosmetics-locked.jpg" alt="The same customisation screen on a fresh save, with every hat slot showing a padlock" width="1200" height="675" loading="lazy">
+          </div>
+          <figcaption>The customisation screen with hats unlocked, and the same screen on a fresh save.</figcaption>
+        </figure>
+
+        <h2>Stacking hats, and seeing each other’s</h2>
+        <p>The mirror’s hat tab is really hats, hair and face wear, and the designers wanted them to stack unless they clash. The worn list is now a list, saved as permanent player data, with two ways to decide a clash that a designer switches between: slot tags on each row (11 zones at first, simplified in November to Head and Face across the hat table), or the meshes themselves. The mesh test voxelises both items in the hat anchor’s space and calls it a clash when they touch over 3% of the smaller one’s surface or one hides half of the other from every side. It matched an offline measurement on all 2,926 pairs of the 77 hat meshes and costs about 0.4&nbsp;ms per pair. My first play test of it looked like a mirror bug, every old hat piling up on the goblin: a component can only be destroyed by the actor that owns it, so the clear now goes through the character.</p>
+        <p>Three days before the Steam test the team reported that nobody could see the host’s outfit, and clients saw each other’s only sometimes. From a graph dump and a headless probe of the component’s defaults, three causes: the customisation component never replicated, so its five replicated names never left the server and looks only travelled as one-shot multicasts to whoever was already connected; the host never sent its own, because its check ran in BeginPlay, before possession; and the OnReps called a server RPC, which the engine drops from anyone but the owner. I rewired the Blueprint so looks are pushed from the replicated names when a pawn is possessed and drawn by the OnReps, and deleted the server-apply path.</p>
+
+        <h2>Thirty-five achievements</h2>
+        <p>In mid November every achievement became my responsibility: 35 on Steam, with a hat locked behind most of them. I kept one flat file in the repository, a row per achievement with its status, the stat behind it and the exact function or Blueprint node that counts it, and worked down it. The rule from October, C++ measures and Blueprint reports, gave way where one place in C++ could see what a dozen Blueprints couldn’t.</p>
+        <ul>
+          <li><strong>A tracker on every machine.</strong> A world subsystem counts its own player’s biome clears, deathless clears, seconds in liquid and fire damage. The server counts what only it can know, such as a death that follows a friend’s push, and reports it to that one player’s machine.</li>
+          <li><strong>Not every death goes through health.</strong> A cannonball kill and some of the gambling parts call the kill function directly, so no death event fires. Every death does end in the respawn hold on the raft, so the hold going true is the signal.</li>
+          <li><strong>Team records.</strong> Most parts at once and distance on a bare raft were reported as growth by a tracker on the raft. A host change respawns the raft with a fresh tracker inside the same run, so a 30-part raft was counted again as 60, and a mid-run joiner only ever got what grew after they arrived. The host now publishes each record on the game state, and every machine adds only what its own stat is missing.</li>
+          <li><strong>Only under way.</strong> Seconds in liquid or damage from fire could be farmed standing in the lair. Those bindings carry a flag, and their reports are dropped until a raft has set off.</li>
+          <li><strong>Steam’s own rules.</strong> A stat pushed past its configured maximum is reverted without an error. The link from achievement to stat is by name, so renaming a linked stat breaks the achievement editor until the old name is back: add the new stat, relink, then retire the old one.</li>
+        </ul>
+        <p>For nine days in late November no clear was counted at all. An unrelated change to the difficulty screen had dropped the one call that reports it, and nothing fails when a stat is simply never sent. I found it from a log line that had stopped appearing. The development build also got a command that completes every locked achievement by raising its stat to the goal in Steam’s schema, for testing the unlocks end to end. It is compiled out of Shipping and refused in playtest mode, so it can’t touch a tester’s account.</p>
+      </article>
+    </div>
+
+    <nav class="container pager" aria-label="More Raftcraft write-ups">
+      <a href="../build-system/"><span>← Previous</span><strong>Build System, Four Versions</strong></a>
+      <a class="pager__next" href="../voice/"><span>Next →</span><strong>Voice Chat Over Steam</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span data-year>2026</span> Ossian Däckfors · Gameplay Programmer</p>
+      <nav aria-label="Footer">
+        <a href="mailto:ossian.dackfors@gmail.com">Email</a>
+        <a href="https://www.linkedin.com/in/ossian-d%C3%A4ckfors-481280120" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

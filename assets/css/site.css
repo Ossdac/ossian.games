@@ -1098,6 +1098,36 @@ code, kbd, pre { font-family: var(--font-mono); font-variant-ligatures: none; fo
 .project-cta dt { color: var(--text); font-weight: 600; }
 .project-cta dd { margin: 0; }
 
+/* Sub-pages of a project (/raftcraft/co-op/ etc.): a text-only hero, and link cards to them */
+.project-hero--sub { padding-bottom: 52px; }
+.project-hero--sub .project-hero__body { margin-top: 36px; }
+.project-hero--sub h1 { max-width: 16em; font-size: clamp(34px, 4.8vw, 56px); line-height: 1.06; }
+.project-hero--sub .project-hero__lede { max-width: 42em; }
+
+.dives { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.prose .dives a {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-2);
+  text-decoration: none;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.prose .dives a:hover { border-color: rgba(255, 181, 71, 0.45); background: var(--surface-2); }
+.dives strong { font-size: 16.5px; line-height: 1.35; letter-spacing: -0.01em; }
+.dives span { font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.more-link { font-family: var(--font-mono); font-size: 14px; }
+
+/* A collapsed block of extra detail inside .prose */
+.more { padding: 14px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.more > summary { cursor: pointer; font-family: var(--font-mono); font-size: 13px; color: var(--text-2); }
+.more > summary:hover { color: var(--text); }
+.more[open] > summary { margin-bottom: 14px; }
+
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-bottom: 96px; }
 .pager a {
   display: flex;
@@ -1204,6 +1234,7 @@ code, kbd, pre { font-family: var(--font-mono); font-variant-ligatures: none; fo
   .prose ol.flow { grid-auto-flow: row; gap: 26px; }
   .prose ol.flow > li + li::after { content: "↓"; left: 50%; top: -24px; transform: translateX(-50%); }
   .fig--pair .fig__frame { grid-template-columns: minmax(0, 1fr); }
+  .dives { grid-template-columns: minmax(0, 1fr); }
   .pager { grid-template-columns: minmax(0, 1fr); }
   .pager .pager__next { text-align: left; }
   .project-cta { padding: 24px; }

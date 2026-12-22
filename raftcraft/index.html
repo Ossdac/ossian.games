@@ -45,7 +45,7 @@
             <span class="eyebrow">Project 01 · Unreal · C++ · Blueprint</span>
             <h1>Raftcraft</h1>
             <p class="project-hero__role">Role: Multiplayer &amp; Persistence Systems</p>
-            <p class="project-hero__lede">Raftcraft is a 4-player co-op physics game from The Gang Studio: a party of goblins builds a raft out of planks, pallets and whatever else they find, and has to get it, and the keystone at its centre, through a run of streamed levels. A core team of six plus external help made it, and it came out on Steam in December 2026. I started on the build system. When the team moved to a teammate’s version, I took over the layer the co-op runs on: resets and late join, host migration, voice chat, saves on Steam Cloud, a run flow that never reloads the map, and the profiling behind the performance work. In the last six weeks before release that grew to every achievement, the ten languages the game ships in, and what a ninety-piece raft costs the network. A good part of it is wired in Blueprint, in other people’s graphs as often as my own.</p>
+            <p class="project-hero__lede">Raftcraft is a 4-player co-op physics game from The Gang Studio, released on Steam in December 2026. A party of goblins builds a raft out of planks, pallets and whatever else they find, and has to carry a keystone on it through a run of streamed levels. I wrote the first four versions of the build system, then took over the layer the co-op runs on: late join, host migration, a run flow that never reloads the map, voice chat, Steam Cloud saves, every achievement and the performance work.</p>
             <div class="btn-row">
               <a class="btn btn--primary" href="https://store.steampowered.com/app/5209580/Raftcraft/" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.9 7.64A2.5 2.5 0 0 0 4.27 19c.84 0 1.6-.47 1.98-1.21L7.5 15h9l1.25 2.79A2.24 2.24 0 0 0 19.73 19a2.5 2.5 0 0 0 2.47-2.77l-.9-7.64A4 4 0 0 0 17.32 5z"/></svg>Raftcraft on Steam</a>
@@ -79,16 +79,24 @@
       <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
 
       <article class="prose">
+        <h2>Results</h2>
+        <ul>
+          <li>Raftcraft came out on Steam on 9 December 2026 in ten languages and was patched to 1.0.7 in its first week.</li>
+          <li>When the host leaves, the party elects a new host and continues the same run with the same raft. In the first full test the second player was back 8.7&nbsp;seconds after the host was killed.</li>
+          <li>Wipes and level ends rebuild the lair in place in four to seven seconds with no map reload, checked over 229 scripted transitions and a four-player Steam session.</li>
+          <li>A fuse or a break costs each client 36–59 bytes where it used to cost about five kilobytes.</li>
+          <li>Designers save a variable by choosing Run, Session or Permanent in a dropdown. Permanent data syncs through Steam Cloud, and a corrupt save is set aside so it can’t fail every launch.</li>
+          <li>All 35 achievements run on 37 Steam stats, and about 140 cosmetics unlock through the same system.</li>
+        </ul>
+
         <h2>Problem &amp; Goal</h2>
-        <p>Raftcraft runs peer-to-peer over Steam. One player’s machine is the server, there is no dedicated server to fall back on, and everything that matters (the raft, the run, the party’s money) is physics and game state on that machine. Almost all of my work on the project comes from that:</p>
+        <p>Raftcraft runs peer-to-peer over Steam. One player’s machine is the server, with no dedicated server to fall back on, and the raft, the run and the party’s money are all physics and game state on that machine. Most of my work follows from that:</p>
         <ul>
           <li>A raft is dozens of simulated parts welded into one body, and every client has to agree on its shape.</li>
-          <li>Players drop in and out. Someone joining late arrives in a streamed level that already exists, next to a raft that’s already built.</li>
-          <li>If the host quits, the session shouldn’t end. Another player has to take over with the raft intact.</li>
-          <li>Progress lives for three lengths of time (this run, this session, forever), and designers need to choose per variable without writing save code.</li>
-          <li>It goes on sale, so saves have to survive Steam Cloud, corrupt files and the same player on two machines.</li>
-          <li>Every wipe and level end used to reload the map. Each reload cut the voice chat, re-ran every join check and gave each of the lair’s Blueprints another chance to break.</li>
-          <li>It has to run on whatever the weakest player in the party owns, with a host that uploads physics for everyone.</li>
+          <li>Players join late, into a streamed level and a raft that already exist.</li>
+          <li>If the host quits, another player has to take over with the raft intact.</li>
+          <li>Progress lives for three lengths of time (this run, this session, forever), and designers choose per variable without writing save code.</li>
+          <li>The game has to run on the weakest PC in the party, with a host that uploads physics for everyone.</li>
         </ul>
         <figure class="fig fig--wide">
           <div class="fig__frame"><img src="../assets/img/raftcraft/raft-volcano.jpg" alt="Goblins on a raft of red-painted planks heading towards an erupting volcano, with lava bombs falling around them" width="1600" height="900" loading="lazy"></div>
@@ -96,7 +104,7 @@
         </figure>
 
         <h2>How the Project Changed</h2>
-        <p class="lead">I was on it from the repository’s first week in May to the patches after release. The game, the team’s build system and my role all changed along the way, and not everything I built is in the game that ships.</p>
+        <p class="lead">I was on it from the repository’s first week in May to the patches after release. The team changed build system in July, and my role changed with it.</p>
         <figure class="fig viz">
           <div class="fig__frame viz__frame">
             <ul class="viz__legend" aria-label="Legend">
@@ -148,167 +156,32 @@
           </div>
           <figcaption>My 456 non-merge commits per week to 18 December, sorted by the files and subject of each one; version bumps and the merge tool’s own commits are left out. A commit count says little about hours: the late-August spike is many small Blueprint commits during the host-migration work, and December is mostly one commit per localization pass. Hover a week for its numbers.</figcaption>
         </figure>
-        <ul>
-          <li><strong>May–June: carts and a build system.</strong> The project started as a physics cart game; the earliest code in the repository is four attempts at a vehicle. My first job was the build system: grab loose props and weld them into one body. I wrote it actor-first, split it into components a week later, and added wheels with generated constraints and axle centre of mass.</li>
-          <li><strong>June–July: Build System V4.</strong> Parts still had to be special actor classes, and replication was unreliable, so I started a graph-first system that any actor could join. On 30 June I cut it roughly in half to get to a playable loop of place, fuse and detach.</li>
-          <li><strong>July: the team picks another build system.</strong> On 1–2 July a teammate’s build system landed and the game’s parts were ported onto it, the same day my V4 welding and replication work went in. V4 stayed an opt-in route beside it. In August I wrote a compatibility layer so content could move across piece by piece, then reverted it myself and moved on.</li>
-          <li><strong>August–September: the co-op layer.</strong> I moved to what the game didn’t have yet: resets without disconnects, late join, host migration, a save system and Steam Cloud. What I’d learned about welding went into client-side fixes in the new build system.</li>
-          <li><strong>September–October: shipping.</strong> My own achievement system gave way to Steam stats, and I added voice chat with a goblin filter, cosmetic unlocks and stackable hats, localization with a first Swedish pass, profiling tools, graphics presets and baked lighting for the streamed levels. I archived my build systems on 14 September, and in October moved the rest of the superseded code, the team’s and mine, into Legacy folders that the build skips.</li>
-          <li><strong>Late October: no more map reloads.</strong> With a few weeks to the build for external testers, I replaced every in-session map reload with a session world that rebuilds the lair in place, proved it with a headless four-machine harness, and took it through its first four-player Steam test.</li>
-          <li><strong>November: a raft any PC can host.</strong> Regular four-player Steam tests showed what the new flow had been hiding: every fuse resent the whole raft, chunks the party had left kept simulating, and clients complained of input lag. The raft now replicates as deltas, chunks behind the party freeze, and I took over all of the achievements.</li>
-          <li><strong>December: release.</strong> The game went live on Steam on 9 December in ten languages. My last weeks were localization passes, voice settings, graphics defaults for weak machines and the achievements players were reporting, through patch 1.0.7.</li>
-        </ul>
-        <figure class="fig fig--pair">
-          <div class="fig__frame">
-            <img src="../assets/img/raftcraft/proto-wheel.jpg" alt="Early wheel prototype in the editor: a bone-shaped axle between two grey cylinder wheels" width="493" height="421" loading="lazy">
-            <img src="../assets/img/raftcraft/proto-barrels.jpg" alt="Early build test level: a pile of wooden barrels and a loose round lid on a grey floor" width="589" height="368" loading="lazy">
-          </div>
-          <figcaption>June: the wheel prototype (an axle and two wheels joined by generated constraints) and the barrel pile I tested building with.</figcaption>
-        </figure>
+        <p>The build system took May to early July. When the team moved to a teammate’s version, I started on what the co-op was missing: resets that keep everyone connected, late join, host migration and saves. September and October were shipping work such as voice chat, Steam stats, localization and profiling tools. In late October I replaced every in-session map reload. November went to netcode for large rafts and to the achievements, and the game came out on 9 December.</p>
+        <details class="more">
+          <summary>Month by month</summary>
+          <ul>
+              <li><strong>May–June: carts and a build system.</strong> The project started as a physics cart game; the earliest code in the repository is four attempts at a vehicle. My first job was the build system: grab loose props and weld them into one body. I wrote it actor-first, split it into components a week later, and added wheels with generated constraints and axle centre of mass.</li>
+              <li><strong>June–July: Build System V4.</strong> Parts still had to be special actor classes, and replication was unreliable, so I started a graph-first system that any actor could join. On 30 June I cut it roughly in half to get to a playable loop of place, fuse and detach.</li>
+              <li><strong>July: the team picks another build system.</strong> On 1–2 July a teammate’s build system landed and the game’s parts were ported onto it, the same day my V4 welding and replication work went in. V4 stayed an opt-in route beside it. In August I wrote a compatibility layer so content could move across piece by piece, then reverted it myself and moved on.</li>
+              <li><strong>August–September: the co-op layer.</strong> I moved to what the game didn’t have yet: resets without disconnects, late join, host migration, a save system and Steam Cloud. What I’d learned about welding went into client-side fixes in the new build system.</li>
+              <li><strong>September–October: shipping.</strong> My own achievement system gave way to Steam stats, and I added voice chat with a goblin filter, cosmetic unlocks and stackable hats, localization with a first Swedish pass, profiling tools, graphics presets and baked lighting for the streamed levels. I archived my build systems on 14 September, and in October moved the rest of the superseded code, the team’s and mine, into Legacy folders that the build skips.</li>
+              <li><strong>Late October: no more map reloads.</strong> With a few weeks to the build for external testers, I replaced every in-session map reload with a session world that rebuilds the lair in place, proved it with a headless four-machine harness, and took it through its first four-player Steam test.</li>
+              <li><strong>November: a raft any PC can host.</strong> Regular four-player Steam tests showed what the new flow had been hiding: every fuse resent the whole raft, chunks the party had left kept simulating, and clients complained of input lag. The raft now replicates as deltas, chunks behind the party freeze, and I took over all of the achievements.</li>
+              <li><strong>December: release.</strong> The game went live on Steam on 9 December in ten languages. My last weeks were localization passes, voice settings, graphics defaults for weak machines and the achievements players were reporting, through patch 1.0.7.</li>
+          </ul>
+        </details>
 
-        <h2>Build System, Four Versions</h2>
-        <p class="lead">The goal never changed: players grab loose parts and fuse them into one rigid thing that the physics engine treats as a single body. Each version fixed what the previous one couldn’t do.</p>
-        <ol class="flow" aria-label="Build system versions">
-          <li><span class="flow__k">Actor-first</span><span class="flow__v">Part and assembly base classes, a carried part becomes the weld root</span></li>
-          <li><span class="flow__k">Components</span><span class="flow__v">Mass, contacts, graph and weld split out; wheels</span></li>
-          <li><span class="flow__k">V4</span><span class="flow__v">Any actor opts in; a server-owned graph replicated as data</span></li>
-          <li><span class="flow__k">Build Constructs</span><span class="flow__v">A compatibility layer for the team’s system, then reverted</span></li>
-        </ol>
-
-        <h3>From part classes to one component</h3>
-        <p>The first two versions needed every buildable thing to be one of my actor classes, with three meshes each: the visible one, an outer shell for sensing contacts and an inner collider. That was fine for a prototype, but every new prop meant a new subclass, and parts replicated reliably only some of the time.</p>
-        <p>V4 turned that around. A part is any actor with a <code>UBuildableV4Component</code>. The server keeps a graph of nodes (parts) and connections (welds or hinges), validates every fuse request against it, and clients rebuild their world from the graph. Its first pass had separate authoring components and a lot of machinery that nobody had played with yet. On 30 June I collapsed it to the one component.</p>
-        <figure class="fig fig--pair">
-          <div class="fig__frame">
-            <img src="../assets/img/raftcraft/v4-authoring.jpg" alt="Unreal editor, 22 June: a barrel Blueprint with an authoring root, a default build shape, a build body and a runtime component, surrounded by yellow placement-sample rays" width="1098" height="569" loading="lazy">
-            <img src="../assets/img/raftcraft/v4-buildable.png" alt="Unreal editor, 25 June: a cardboard box Blueprint whose component list is just a scene root, a static mesh and BuildableV4" width="259" height="100" loading="lazy">
-          </div>
-          <figcaption>V4 on 22 June, with five authoring components per part and debug rays from the placement sampler, and three days later: a normal actor plus one component.</figcaption>
-        </figure>
-
-        <h3>Welding islands into one body</h3>
-        <p>Connecting parts with physics constraints made big structures sag and wobble. V4 welds every rigid island (parts connected by rigid joints) into one compound body under a root part, so Chaos simulates it as a single rigid body. Hinges become revolute constraints between island roots and are rebuilt whenever a root changes. Removing a part unwelds its island first, and when an island splits, each new root gets the old root’s velocity at its own position (v + ω × r) so the halves don’t stop dead.</p>
-        <p>The root has to be the same on every machine, or clients weld the same parts in different orders. It’s chosen by a fixed preference over snapshots sorted by node id: the part being held during a carry, then the island’s existing root, then an anchored part, then the lowest node id.</p>
-
-        <h3>Replicating the graph as data</h3>
-        <p>Parts weren’t replicated as actors at all. A late joiner gets a full snapshot of the graph; after that the server sends structural deltas, or a full snapshot when a delta would be larger or doesn’t follow on from the last revision the clients have:</p>
-        <figure class="code" data-lang="C++" data-name="ABuildGraphReplicationTransport::PublishGraphStateIfChanged">
-<pre><code>RefreshInitialGraphSnapshot();
-const FBuildGraphSnapshot CurrentSnapshot = InitialGraphSnapshot;
-const FBuildGraphStructuralDelta StructuralDelta =
-    BuildSystemV4Replication::MakeStructuralDelta(
-        LastPublishedSnapshot,
-        CurrentSnapshot
-    );
-const bool bUseFullSnapshot =
-    StructuralDelta.FromRevision != LastPublishedRevision ||
-    StructuralDelta.ToRevision != CurrentSnapshot.Revision ||
-    EstimateStructuralDeltaPayloadBytes(StructuralDelta) &gt;
-        EstimateFullSnapshotPayloadBytes(CurrentSnapshot);
-if (bUseFullSnapshot)
-{
-    Multicast_ApplyFullGraphSnapshot(CurrentSnapshot);
-}
-else
-{
-    Multicast_ApplyGraphStructuralDelta(StructuralDelta);
-}</code></pre>
-        </figure>
-        <ul>
-          <li>Clients apply each delta as a transaction and roll back if it doesn’t fit their graph. Stale deltas are dropped, early ones are queued (up to 32), and a gap that lasts a second triggers a resync.</li>
-          <li>Clients can’t call a server RPC on an actor they don’t own, so every player gets a small owner-only channel actor for resync requests, rate-limited to one every two seconds.</li>
-          <li>Positions are quantised to 0.01&nbsp;cm and rotations compressed, scale is implied, and endpoints are derived instead of sent. That roughly halved the bytes per connection.</li>
-          <li>38 automation tests run a server world and a client world side by side in one process, covering sockets, placement, welding, snapshots, deltas, resync and malformed input.</li>
-        </ul>
-
-        <h3>What carried over</h3>
-        <p>None of the V4 code is in the shipping game; it’s archived with its tests. What carried over was knowing where welding goes wrong. In September I fixed client-side welds in the team’s build system: wait until every part of an assembly has arrived before welding (each weld recreates the root’s physics particle), hold the root kinematic while waiting, apply the server’s root rotation before welding, skip welds that change nothing, and hold back a joining player until their raft has settled. The new system’s mass modes (loose, attached, carried) and its weld-to-root approach follow my first prototype.</p>
-        <p class="takeaway">Two months of build-system code went into the archive.<br>What it taught me about welding and replication went into the fixes that shipped.</p>
-
-        <h2>Co-op Without a Dedicated Server</h2>
-        <p class="lead">Three things kept ending co-op sessions: a wipe disconnected everyone, late joiners fell into a world that wasn’t there yet, and the host quitting ended the game. I fixed them in that order.</p>
-
-        <h3>Resets that don’t disconnect everyone</h3>
-        <p>When the party wipes, the server travels back into the level. Over Steam sockets that disconnected every client. The cause turned out to be two things at once: the run game mode had never enabled seamless travel, so every reset was a hard travel, and the editor silently turns seamless travel off in play-in-editor unless a console variable says otherwise, so every test until then had been testing hard travel too.</p>
-        <p>Seamless travel brought its own bug. Clients keep replicated actors they don’t own through the travel, so loose build pieces survived as orphans: the raft “exploding into floating boxes”. The game mode now destroys every actor that isn’t safe to carry across, then waits before travelling:</p>
-        <figure class="code" data-lang="C++" data-name="AMultiplayerGameMode::TravelToLevel">
-<pre><code>DestroyTravelUnsafeActors();
-
-// Delayed by wall-clock time, NOT one tick.
-//
-// The destructions above only reach clients when the net driver next flushes,
-// and that runs at NetServerMaxTickRate — 30 Hz by default, so roughly every
-// 33ms. A single frame is 8-16ms, so deferring "one tick" could travel before
-// a single net update had happened, and the close bunches would never be sent.
-// Clients then keep those actors through seamless travel and end up holding
-// orphans.
-FTimerHandle TravelHandle;
-GetWorldTimerManager().SetTimer(TravelHandle,
-    FTimerDelegate::CreateWeakLambda(this, [this, TravelURL]()
-    {
-        UWorld* DeferredWorld = GetWorld();
-        if (!DeferredWorld || !DeferredWorld-&gt;ServerTravel(TravelURL))
-        {
-            UE_LOG(LogTemp, Error, TEXT("ServerTravel to '%s' failed."), *TravelURL);
-            bIsTravelling = false;
-        }
-    }), TravelDestructionReplicationDelay, false);</code></pre>
-          <figcaption>From MultiplayerGameMode.cpp, comment shortened and call rewrapped. The delay is 0.3 s, hidden behind the lose screen.</figcaption>
-        </figure>
-        <p>Resetting in place, without travel, was the alternative. I estimated 45–55 reset handlers, weeks of work, against half a day to harden travel, and wrote the comparison up for the team. Per-player state that has to outlive the level (colour, last position, which raft you were standing on) lives in a game-instance subsystem keyed by Steam id, and is applied from both login paths, because seamless travel never calls <code>PostLogin</code>. That’s why colours used to reset.</p>
-
-        <h3>Late join: no pawn before the host’s state</h3>
-        <p>A joining client checks, every 0.1&nbsp;seconds, that each of these has arrived before it tells the server it’s ready:</p>
-        <ol class="flow" aria-label="Join readiness checks">
-          <li><span class="flow__k">Game state</span><span class="flow__v">and a valid session id</span></li>
-          <li><span class="flow__k">Team data</span><span class="flow__v">as published by the host</span></li>
-          <li><span class="flow__k">World</span><span class="flow__v">every streamed chunk loaded and visible</span></li>
-          <li><span class="flow__k">Raft</span><span class="flow__v">the player’s raft welded and settled</span></li>
-        </ol>
-        <p>Chunks were spawned with multicasts, which only reach players who are already connected, so I added a replicated list of settled chunks that a late joiner streams from, matched by instance name so it’s safe to apply twice. Each blocker is logged once, and after 15&nbsp;seconds the player joins anyway, with an error in the log.</p>
-        <p>Designers decide what happens when a player is ready: <code>BP_RunGameMode</code> overrides <code>HandleJoinReady</code> to read team data and decide whether to regenerate the world. What they can’t do is spawn a pawn too early by accident:</p>
-        <figure class="code" data-lang="C++" data-name="ARunGameMode (RunGameMode.h)">
-<pre><code>/**
- * The two pawn-spawning entry points, overridden for one reason: to put
- * "no pawn before this machine has the host's state" somewhere a Blueprint
- * cannot get around it.
- *
- * Everything else in the spawn path — PlayerCanRestart, HandleStartingNewPlayer,
- * MustSpectate, SpawnDefaultPawnFor — is a BlueprintNativeEvent, so a Blueprint
- * override REPLACES the C++ version and one missing Parent call would take the
- * gate with it, silently. These two are plain virtuals that Blueprint can call
- * but not override, so the rule holds whatever is done above them.
- */
-virtual void RestartPlayerAtPlayerStart(AController* NewPlayer,
-    AActor* StartSpot) override;
-virtual void RestartPlayerAtTransform(AController* NewPlayer,
-    const FTransform&amp; SpawnTransform) override;</code></pre>
-        </figure>
-        <p>The first version started the check from <code>HandleStartingNewPlayer</code>. A day later I moved it, because that event is one Blueprint can override, and an override without the parent call would have stopped the check from starting while the hard gate kept refusing the player for good.</p>
-        <p>One case only showed up once people joined real sessions late: a player who arrived after the raft had set off got a start in the lair and was killed by the straying countdown. Once a raft has been activated, a joiner now spawns above its deck and is held there as after a death. The stat tracker counts that hold as a death, so joining late is never a deathless run.</p>
-        <figure class="fig fig--wide">
-          <div class="fig__frame"><img src="../assets/img/raftcraft/level-start.jpg" alt="A goblin in a stone lair at the start of a level, under the objective text Transport and protect the keystone!" width="1600" height="900" loading="lazy"></div>
-          <figcaption>The start of a level. A player who joins here arrives into an existing streamed world, a published team state and a raft that’s already built.</figcaption>
-        </figure>
-
-        <h3>Host migration</h3>
-        <p>In a listen-server game the host leaving normally ends the session. Here the run continues: same run, same streamed world, same raft, with riders put back on its deck.</p>
+        <h2>Host Migration</h2>
+        <p class="lead">In a listen-server game the host leaving normally ends the session. In Raftcraft the run continues in the same streamed world with the same raft, and riders are put back on its deck.</p>
         <ol class="flow" aria-label="Host migration">
           <li><span class="flow__k">Hold</span><span class="flow__v">0.5 s of host silence freezes physics</span></li>
           <li><span class="flow__k">Elect</span><span class="flow__v">after 5 s, every machine picks the same successor</span></li>
           <li><span class="flow__k">Hand off</span><span class="flow__v">the new host opens a tagged session; the rest join it</span></li>
           <li><span class="flow__k">Resume</span><span class="flow__v">same run, same world, the raft rebuilt and re-posed</span></li>
         </ol>
-        <ul>
-          <li><strong>Hold.</strong> A client that hears nothing from the host for half a second freezes every simulated body: physics replication off, velocities saved, bodies kinematic. Not asleep, because a sleeping body wakes at the first contact, which on a deck with a player on it is immediately. Input is disabled too. It’s fully reversible, so an ordinary network hiccup recovers without anyone falling into the lava.</li>
-          <li><strong>Mirror ahead of time.</strong> During play the host keeps every client up to date with what a successor would need: run index and session id, the world-generation history and settled chunk layout, platform poses every two seconds, and a connection table. Each machine also snapshots the raft and the host’s team data itself, so nothing depends on one last message arriving.</li>
-          <li><strong>Elect without talking.</strong> After five seconds, each machine picks a successor from its own copy of the table. The timer lives on the game instance, because the engine has already started tearing the world down.</li>
-          <li><strong>Resume.</strong> The new host republishes the same run index, so no machine sees a run boundary, adopts the stored chunk layout if it was recorded for this map, rebuilds the raft from the snapshot without charging for it, and restores each platform’s pose once the world has streamed in. Platforms stay parked until the returning players are back, for up to 20 seconds.</li>
-        </ul>
-        <figure class="fig fig--wide">
-          <div class="fig__frame"><img src="../assets/img/raftcraft/raft-swim.jpg" alt="A goblin swimming in a blue river, looking at the party’s raft drifting away downstream" width="1600" height="900" loading="lazy"></div>
-          <figcaption>Falling off is part of the game. Which raft each player is standing on is mirrored to every client, so after a host change riders are put back on their own deck.</figcaption>
-        </figure>
+        <p>A client that hears nothing from the host for half a second freezes every simulated body: it saves the velocity and holds the body kinematic. The freeze is fully reversible, so an ordinary network hiccup recovers without anyone falling into the lava. I added it after chasing a raft that tilted and sped up when the host dropped. Unreal 5.8’s physics replication keeps extrapolating a stale target for as long as the host is silent, and every replicated body accelerates away from where it was.</p>
+        <p>During play the host mirrors to every client what a successor would need: the run index and session id, the settled chunk layout, platform poses and a connection table. Each machine also snapshots the raft itself, so nothing depends on one last message arriving.</p>
+        <p>After five seconds of silence each machine picks a successor from its own copy of the connection table, and no messages are exchanged. The ranking uses the player id, because every machine has to reach the same answer from a table that may be one version behind:</p>
         <figure class="code" data-lang="C++" data-name="FConnectionQuality::PickSuccessor">
 <pre><code>// Ranks on identity, not connection. The table replicates as one atomic
 // TArray, so a machine holds version N or N-1 of the whole thing — and a ping
@@ -342,54 +215,18 @@ FString FConnectionQuality::PickSuccessor(
 }</code></pre>
           <figcaption>The header comment from ConnectionQuality.h moved above the function; comments shortened. Ping and loss are still sampled, but they don’t decide the order.</figcaption>
         </figure>
-        <p>The platform poses took three tries. Applying them in <code>BeginPlay</code> was too early, because assemblies weld after construction. Applying them on a migration flag failed because the flag was gone before streamed platforms existed. What works is continuous sampling, merged by platform key, where the presence of a record is the signal and each one is used once.</p>
-        <p>The freeze in step one exists because of what I found on 4 September chasing a raft that tilted and sped up after the host dropped. Unreal 5.8’s physics replication LOD keeps extrapolating a stale target for as long as the host is silent, and every frame overwrites the counter that is supposed to cap that extrapolation, so every replicated body accelerates away from where it was. Locking the platform’s rotation did nothing, because the correction writes rotation straight past the constraints. Holding the bodies kinematic was the only thing that worked.</p>
-        <p>The first full run was on 16 September: three machines over Steam, the host killed from Task Manager. Both clients had captured the raft on their own, 24 parts each, matching the host’s last capture; the outage guard froze 109 bodies half a second after the host went quiet; the lowest id won the election; the second player was back 8.7&nbsp;seconds after the loss; and all 13 team variables came through with none unplaced. No crashes.</p>
-        <p>The Steam tests of November found the cases a clean kill doesn’t cover:</p>
-        <ul>
-          <li><strong>A host who comes back</strong> was being restored to their old position as if they were a returning client. They are now an ordinary late joiner, and unused return claims expire at the run boundary.</li>
-          <li><strong>A player restored 68 metres off,</strong> through a cave wall and into the lava. Every machine had been sampling its own copy of everyone’s pawn, so the elected host restored a teammate from a copy that had extrapolated away in the half second before the freeze. Each client now captures its own pose when the host goes quiet and sends it with its ready report, the same way the raft is captured.</li>
-          <li><strong>Doubled parts.</strong> A raft of 73 parts with 15 loose beside it came back as 73 with 66 loose: the snapshot rebuild skipped the claim against the lair’s free materials, which the reloaded lair then handed out again in full.</li>
-          <li><strong>A reconnect notice</strong> covers the gap from host loss to being back in a session. It blocks input and can be cancelled by holding Escape, which also stops the session search, where before there was a frozen screen and no way out.</li>
-        </ul>
-
-        <h3>What the host’s uplink is spent on</h3>
-        <p>In a three-player Steam test the voice went choppy and then both clients dropped. The host log had 5,675 “network saturated” warnings, about sixty a second from the instant the second player joined, and both clients timed out at the four-second limit I had set for host migration. Voice was only the canary: it is unreliable and lowest priority, so it fails first while the game still looks alive. Underneath was the engine’s default ceiling of 100,000 bytes a second per connection, which the project had never set. I raised it tenfold that day to keep the test alive, then took the override out again, because the replacement has to be a number you can defend, and that needs measured demand.</p>
-        <figure class="fig viz">
-          <div class="fig__frame viz__frame">
-            <div class="viz__scroll"><svg class="viz__svg" viewBox="0 0 720 160" role="img" aria-label="Bar chart of the host’s outgoing bytes per connection in a three-player Steam test: loose build pieces 43%, players 22%, loot 19%, packet envelope 11%, welded raft members 2%."><line class="viz__grid viz__base" x1="220" x2="220" y1="4" y2="150"/><text class="viz__tick" x="212" y="23" text-anchor="end">Loose build pieces</text><rect class="viz__s1" x="220" y="10" width="207.4" height="18" rx="2"/><text class="viz__note" x="434" y="23">43.2% · 41.3 KB/s</text><text class="viz__tick" x="212" y="53" text-anchor="end">Players (pawns, net physics)</text><rect class="viz__s1" x="220" y="40" width="104.6" height="18" rx="2"/><text class="viz__note" x="331" y="53">21.8% · 20.8 KB/s</text><text class="viz__tick" x="212" y="83" text-anchor="end">Loot</text><rect class="viz__s1" x="220" y="70" width="93.1" height="18" rx="2"/><text class="viz__note" x="320" y="83">19.4% · 18.5 KB/s</text><text class="viz__tick" x="212" y="113" text-anchor="end">Packet envelope</text><rect class="viz__s1" x="220" y="100" width="52.8" height="18" rx="2"/><text class="viz__note" x="279" y="113">11.0% · 10.5 KB/s</text><text class="viz__tick" x="212" y="143" text-anchor="end">Welded raft members</text><rect class="viz__s1" x="220" y="130" width="11" height="18" rx="2"/><text class="viz__note" x="238" y="143">2.3% · 2.2 KB/s</text></svg></div>
-            <details class="viz__table">
-              <summary>Show the data</summary>
-              <table>
-                <thead><tr><th>What</th><th>Share</th><th>KB/s</th></tr></thead>
-                <tbody>
-                <tr><td>Loose build pieces</td><td>43.2%</td><td>41.3</td></tr>
-                <tr><td>Players (pawn, network physics, controller and state)</td><td>21.8%</td><td>20.8</td></tr>
-                <tr><td>Loot</td><td>19.4%</td><td>18.5</td></tr>
-                <tr><td>Packet envelope (bunch headers, GUIDs, new actors)</td><td>11.0%</td><td>10.5</td></tr>
-                <tr><td>Welded raft members (21 classes)</td><td>2.3%</td><td>2.2</td></tr>
-                </tbody>
-              </table>
-            </details>
-          </div>
-          <figcaption>The host’s outgoing traffic for one connection over 222 seconds of a packaged three-player build, measured with Network Insights. 101 KB/s per connection with voice and headers, already at the ceiling.</figcaption>
+        <p>The new host republishes the same run index, so no machine sees a run boundary. It adopts the stored chunk layout, rebuilds the raft from the snapshot without charging for it, and restores each platform’s pose once the world has streamed in.</p>
+        <p>The first full run was on 16 September, with three machines over Steam and the host killed from Task Manager. Both clients had captured the 24-part raft on their own, the outage guard froze 109 bodies half a second after the host went quiet, and the second player was back 8.7&nbsp;seconds after the loss. All 13 team variables came through. Four-player tests in November then found the cases a clean kill doesn’t cover, such as a host who comes back and a player restored 68&nbsp;metres off.</p>
+        <figure class="fig fig--wide">
+          <div class="fig__frame"><img src="../assets/img/raftcraft/raft-swim.jpg" alt="A goblin swimming in a blue river, looking at the party’s raft drifting away downstream" width="1600" height="900" loading="lazy"></div>
+          <figcaption>Falling off is part of the game. Which raft each player is standing on is mirrored to every client, so after a host change riders are put back on their own deck.</figcaption>
         </figure>
-        <p>The cost comes from count times frequency: every class costs only 19–44 bytes per update and the largest single class is 10% of the total. So the levers, in order, are distance culling (the project had none, every loose piece sat at the engine’s default 150&nbsp;m relevance), then update rate, then the network physics component as the one concentrated cost. Welded raft members are nearly free, which confirmed the new build system’s decision to stop replicating movement for them. A fourth player adds 7% per connection and 61% to the host’s total, 307&nbsp;KB/s. The defensible ceiling from those numbers was 150,000, 38% over four-player demand; the project ships 250,000, set by the teammate who tunes the netcode, with the client-side key raised to match, which the measurement had shown is the one that actually binds. The runbook for repeating the measurement is in the repository, including the three traps that cost two captures: the columns are bits, anything that existed before the trace started lands in an unattributed bucket, and nested rows double count if you sum across levels.</p>
+        <p class="more-link"><a href="co-op/">Full write-up: resets, late join and host migration →</a></p>
 
         <h2>Runs That Never Reload the Map</h2>
-        <p class="lead">Hardening travel in August made resets survivable. In late October I removed them: from hosting to leaving, the session stays in one world, and the lair is rebuilt in place.</p>
-
-        <h3>Why travel had to go</h3>
-        <p>Every wipe and every level end was a seamless travel back into the same map. A host log from the 16 October playtest had 13 of them in one session, each cutting the voice chat for about 0.3&nbsp;seconds and dropping 574 voice packets to congestion. Before deciding anything I had every travel caller in the project’s 535 Blueprints dumped and read, and the picture was worse than the voice gap:</p>
-        <ul>
-          <li>The join gate didn’t hold. A client with no game state yet reported ready after 0.4–1.1&nbsp;seconds, while the host’s chunk chain finished 1.4–4&nbsp;seconds later.</li>
-          <li>Every client missed the first chunk’s spawn multicast on every travel, because it was sent while they were still loading, then caught it up 1.3–3.9&nbsp;seconds later appended at the wrong end of the layout. My own client crashed three times in the physics collision filter, each within a second of that catch-up.</li>
-          <li>Unloaded chunk instances never left the streaming list, and about 40 lair Blueprints only worked because the reload reset them.</li>
-        </ul>
-        <p>I wrote the brief as a question: eliminate server travel, prefer multiplayer correctness and a predictable lifecycle over my own first idea, and build nothing until the open questions were settled. The design that came out of it: one shell map, <code>L_Session</code>, that holds the camp and the lair as level instances; a run transition director on the game mode as the only way to move between runs; the lair loaded as a freshly named instance every run, so a reload never meets a half-unloaded copy of the previous one; pawns respawned for every run; a fade and loading overlay as the curtain; and a timeout that falls back to the old travel path, so the standalone maps stay playable and the whole thing is three settings away from being switched off.</p>
-
-        <h3>One entry point, replicated phases</h3>
-        <p>Blueprints used to call the sessions plugin’s travel node directly from four places. They now call one node, <code>Request Run Transition</code>, with a reason tag, what should change about the world (replay the seed, a new seed in this biome, a new biome) and an optional destination, and the director decides whether that is an in-place rebuild or a travel. Every transition gets an id, replicated with its phase, and every log line on every machine carries <code>[T7 Loading C]</code>, so one transition lines up across four logs.</p>
+        <p class="lead">Every wipe and every level end used to reload the map. In late October I replaced the reloads with a session world that rebuilds the lair in place, so a session stays in one world from hosting to leaving.</p>
+        <p>A host log from a playtest on 16 October had 13 reloads in one session, and each one cut the voice chat for about 0.3&nbsp;seconds. Before deciding anything I had every travel caller in the project’s 535 Blueprints dumped to text and read them. Clients were reporting ready seconds before the host had finished building the level, and about 40 lair Blueprints only worked because the reload reset them.</p>
+        <p>The design is one shell map that holds the camp and the lair as level instances. Blueprints call a single node, <code>Request Run Transition</code>, and a director on the game mode decides whether that means an in-place rebuild or a travel. Each transition has an id that replicates with its phase and appears in every log line, so one transition lines up across four machines’ logs. If a rebuild hasn’t finished after 45&nbsp;seconds, the director falls back to the old travel path.</p>
         <ol class="flow" aria-label="In-place run transition">
           <li><span class="flow__k">Curtain</span><span class="flow__v">local fade, 0.5 s before anything moves</span></li>
           <li><span class="flow__k">Tear down</span><span class="flow__v">pawns, raft, parts, loot, then the area</span></li>
@@ -397,8 +234,7 @@ FString FConnectionQuality::PickSuccessor(
           <li><span class="flow__k">Rebuild</span><span class="flow__v">new instance name, new chunk chain, players re-gated</span></li>
           <li><span class="flow__k">Resume</span><span class="flow__v">or travel after 45 s if it never gets there</span></li>
         </ol>
-        <p>The join gate is now keyed by transition id: no game state means not ready, and a client waits until its game state’s transition id reaches the one it was gated on. Chunk records carry a layout id, catch-up is sorted into the host’s placement order, and the host rounds chunk rotations to what the network will carry before placing them. That last one came from the first Steam test of the diagnostics, where host and client layout checksums never matched: rotators replicate as compressed shorts, so the two sides had been placing chunks up to 0.003° apart all along.</p>
-        <p>The spawn bugs were the engine’s habits. On arrival it stores a start spot before the area exists, finds nothing, and falls back to the world origin, which in the shell is under the raft pad. So the game mode now only honours a real player start in the current area, picks a distinct free start per player per transition, and holds any client that reports ready before the host’s own area is visible, because a client can finish loading first and be spawned onto nothing.</p>
+        <p>The lair loads under a new instance name every run, so a reload never meets a half-unloaded copy of the previous one:</p>
         <figure class="code" data-lang="C++" data-name="FRunAreaRecord (RunAreaComponent.h)">
 <pre><code>/** Which area the session world shows, under which instance name. */
 USTRUCT()
@@ -428,55 +264,27 @@ struct FRunAreaRecord
  */</code></pre>
           <figcaption>From RunAreaComponent.h, comments rewrapped. The component lives on the game state; its OnRep loads or unloads the area on every machine.</figcaption>
         </figure>
-
-        <h3>Four machines on one PC</h3>
-        <p>Nobody can playtest a hundred wipes. So the day the in-place path first worked, I built a harness that runs a host and up to three clients headless on one PC: no rendering, no sound, no Steam, a script command inside the game that waits for a phase or a pawn count, runs console commands and logs, and PowerShell around it that launches a scenario, collects every machine’s log and writes a per-session analysis. It lives outside the repository.</p>
+        <p>Nobody can playtest a hundred wipes, so on the day the in-place path first worked I built a harness that runs a host and up to three clients headless on one PC. A script command inside the game waits for a phase or a pawn count and runs console commands, and PowerShell around it collects every machine’s log into a per-session analysis.</p>
         <ul>
-          <li><strong>First run, 28 October:</strong> 13 scenarios, 35 game processes, 118 transitions. Every transition reached Playing on every machine; 231 of 231 client layouts matched the host’s checksum; 355 spawns, each on its own free start; actor and object counts flat over 22 wipes. Rejoining during a wipe, joining during the first load, the timeout fallback and host migration inside the shell all passed.</li>
-          <li><strong>What it found</strong> were four Blueprint bugs that travel had been hiding: the lose screen was never removed (3 widgets became 9 after five losses), per-pawn helper actors leaked on clients (5 became 93 over 22 wipes), a death during a wipe started a second wipe and cost a life, and the character’s per-tick movement RPCs were marked Reliable. That last one meant 256 unacknowledged bunches after 4.3&nbsp;seconds of host silence at 60&nbsp;fps, or 1.8 at 144, which dropped every client and started a host migration. I fixed all four in Blueprint. The retest had the widget and helper counts flat, 5,913 errors down to zero, and a scripted three-second host freeze with clients at 144&nbsp;fps dropped nobody.</li>
-          <li><strong>Stress:</strong> 100 wipes with three clients in 17 minutes, 101 of 101 checksums matched, wipe time flat at four to five seconds. It also found that memory grows about 5&nbsp;MB per wipe with a flat object count, which is on the watch list; a real session has 20–40.</li>
+          <li>The first run on 28 October covered 13 scenarios and 118 transitions. Every transition reached Playing on every machine, and 231 of 231 client layouts matched the host’s checksum.</li>
+          <li>It found four Blueprint bugs that travel had been hiding. One was per-tick movement RPCs marked Reliable, which dropped every client after a few seconds of host silence. I fixed all four in Blueprint.</li>
+          <li>A stress run did 100 wipes with three clients in 17 minutes, with wipe time flat at four to five seconds.</li>
         </ul>
-        <figure class="code" data-lang="text" data-name="results/campfirst/totals.txt">
-<pre><code>c1_wipes                 procs 2, host transitions 5, in-place 4, travel requests 0
-c3_rejoin                procs 4, host transitions 10, in-place 9, travel requests 0
-c4_timeout_fallback      procs 2, host transitions 9, in-place 2, travel requests 0
-c5_early_join            procs 3, host transitions 3, in-place 2, travel requests 0
-c6_migration_lair        procs 3, host transitions 2, in-place 1, travel requests 0
-c8_level_ends            procs 3, host transitions 8, in-place 7, travel requests 0
-c9_host_quits_midstart   procs 3, host transitions 2, in-place 1, travel requests 0
-c10_freeze               procs 3, host transitions 3, in-place 2, travel requests 0
-c14_stress               procs 4, host transitions 45, in-place 44, travel requests 0
-
-processes 36
-host transitions 111 | in-place teardowns 91 | travel requests 1
-transition x machine reaching Playing 344
-placements 338 | covered 0 | shared start within a transition 0
-client layout comparisons ok 202 | mismatched 0
-early-ready holds 89</code></pre>
-          <figcaption>The totals file the harness writes after a batch, here the camp-first suite of 29 October with four scenarios left out for length. The one travel request is the timeout-fallback scenario doing what it should.</figcaption>
-        </figure>
-        <p>Level ends followed the next day, five to seven seconds from teardown to playing against 6–20 by travel, with each biome’s lighting sublevel retired on every machine, and then the camp joined the shell as a start area, so even lobby to game no longer travels. Removing travel also removed the voice gap: the 0.3-second cut had been the project’s own teardown releasing the talkers, and with nothing to tear down there is nothing to release.</p>
+        <p>On 29 October four of us played the new flow over Steam for forty minutes, including a real wipe and a host migration, with no crashes. Level ends now take five to seven seconds where travel took 6–20, and the voice gap at a reset is gone.</p>
         <figure class="fig fig--wide">
           <div class="fig__frame"><img src="../assets/img/raftcraft/level-end-portal.jpg" alt="A goblin in a field of glowing grass in front of a huge swirling portal, under the text Portal closes in: 5, Grab Something!" width="1600" height="900" loading="lazy"></div>
           <figcaption>The end of a level: the portal counts down and whoever is through goes on. Until 28 October this moment started a map reload; now the lair is rebuilt behind the fade.</figcaption>
         </figure>
-
-        <h3>The first Steam test</h3>
-        <p>On 29 October four of us played the new flow over Steam for forty minutes: six runs, a real wipe, the host quitting mid-session and a client taking over by migration, then that client hosting fresh. No crashes. The producer’s bug list, triaged against all four logs, split cleanly. “Wiping sends you to a new biome” was a debug key. The real one was mine: the raft never came back on the migration host, because the resume flag was cleared when the shell finished loading, before the lair instance had even been requested, so the pad saw an idle session and spawned nothing. The same flag had also stopped every takeover since the shell went in from adopting the stored chunk list, so each new host had been generating a different lair from the same seed. Both now read a latch on the game mode that holds for exactly the resumed run; headless, the new host rebuilt the 22-part raft and adopted the layout with the same checksum on all three machines.</p>
-        <p>The rest were widgets outliving the actors that made them, which a reload used to clean up for free: a rotation-mode widget caching a dead pawn produced 94,000 warnings on one client. Each is fixed the same way, in Blueprint: whatever creates a widget removes it in its own End Play.</p>
-        <p>The same goes for actors. The host’s teardown can’t reach anything a Blueprint spawned only on a client, and one such decoration was leaking on every reset, so each client now sweeps its own non-replicated run actors when the next run enters Loading.</p>
+        <p class="more-link"><a href="run-flow/">Full write-up: the session world and the test harness →</a></p>
 
         <h2>Saves That Survive Travel and Host Changes</h2>
-        <p class="lead">Designers add variables to two Blueprints, <code>BP_TeamData</code> and <code>BP_PlayerData</code>, and pick each one’s lifetime from the Category dropdown: Run, Session or Permanent. That’s the whole integration.</p>
-        <p>In the game today, <code>BP_TeamData</code> holds 17 variables (money, remaining lives, unlocked lairs, beaten biomes, saved parts), all Run or Session. <code>BP_PlayerData</code> holds 27, nearly all Permanent: volumes, camera settings, language, XP and pending rewards, and the goblin’s hats, face and ears.</p>
+        <p class="lead">Designers add variables to two Blueprints, <code>BP_TeamData</code> and <code>BP_PlayerData</code>, and pick each one’s lifetime from the Category dropdown. No save code is involved.</p>
         <ol class="flow" aria-label="Save lifetimes">
           <li><span class="flow__k">Run</span><span class="flow__v">Cleared when the party starts a new attempt</span></li>
           <li><span class="flow__k">Session</span><span class="flow__v">Cleared when a new game session starts</span></li>
           <li><span class="flow__k">Permanent</span><span class="flow__v">Player data only; written to disk and Steam Cloud</span></li>
         </ol>
-
-        <h3>A dropdown that decides the lifetime</h3>
-        <p>Category is editor-only metadata, so a packaged build can’t read it. When a save container Blueprint compiles, it walks the properties the Blueprint declared, parses each Category and bakes a name-to-lifetime map into the class default object, which is cooked with the asset. C++ members are skipped by their declaring class, so engine machinery can’t end up in a save. A Category that isn’t one of the three is filed as None and the designer gets a toast in the editor, because treating a typo as Run would wipe something they meant to keep.</p>
+        <p>Category is editor-only metadata, so a packaged build can’t read it. When a save container Blueprint compiles, it parses each variable’s Category and bakes a name-to-lifetime map into the class default object, which is cooked with the asset. A Category that matches none of the three shows the designer a toast in the editor, because treating a typo as Run would wipe something they meant to keep.</p>
         <figure class="code" data-lang="C++" data-name="USaveContainer::ParseLifetime">
 <pre><code>ESaveLifetime USaveContainer::ParseLifetime(const FString&amp; CategoryText)
 {
@@ -505,204 +313,14 @@ early-ready holds 89</code></pre>
 }</code></pre>
           <figcaption>From SaveContainer.cpp, with two comments rewrapped to fit.</figcaption>
         </figure>
-
-        <h3>Who owns which data</h3>
-        <ul>
-          <li><strong>Team data belongs to the host.</strong> It replicates to clients as a subobject of the game state and never touches disk. On a client, a write guard snapshots the host’s values when they arrive and, after each frame’s actors tick, reverts any local Blueprint write, logging it once. A replicated revision counter lets late joiners tell real values from untouched defaults, and an async <code>Wait For Team Data</code> node replaced the delay nodes Blueprints had been using.</li>
-          <li><strong>Player data belongs to the player’s machine.</strong> It is never replicated, and ticking Replicated on a player variable is flagged at compile time. My first version had clients publish their permanent data to the server; a week later I removed that, so a player’s save never leaves their machine and anything others need to see lives in team data or live game state.</li>
-          <li><strong>Boundaries come from the session id and run index.</strong> A boundary is any <em>change</em> in either, up or down, because joining a different host can give you a lower run index. Repeats are ignored, so a host change or a reconnect that republishes the same pair clears nothing. Permanent data is saved before anything is cleared.</li>
-        </ul>
-
-        <h3>Steam Cloud and corrupt saves</h3>
-        <ul>
-          <li><strong>One variable at a time.</strong> Permanent data is written per variable, keyed by name, so renaming or retyping one variable in a later patch loses only that variable, and the load reports which.</li>
-          <li><strong>Cloud first, decided once.</strong> The shipping build saves to Steam Cloud through the synchronous remote-storage API, so it also works during shutdown. Whether to use the cloud is decided on the first read and fixed for the rest of the process. Otherwise a load that ran before Steam was up could be followed by a write once it was, putting an empty save over the player’s real one.</li>
-          <li><strong>Quarantine.</strong> A save that won’t load is copied byte-for-byte to a local <code>_Unreadable</code> slot (never the cloud, which would spend the player’s quota) and the original is removed, so the same bad file doesn’t fail every launch on every machine. If the copy fails, all writes stop for the session so the only copy survives.</li>
-          <li><strong>Rescue.</strong> A save written before Steam Cloud was switched on is uploaded before the first cloud read, so playtesters’ existing saves didn’t look wiped.</li>
-          <li><strong>Moving a save.</strong> Added the week after release: a pair of debug bindings exports a player’s permanent data and imports it again, each behind a confirmation prompt, and an import backs up what it replaces.</li>
-        </ul>
-
-        <h2>Steam Stats and Cosmetic Unlocks</h2>
-        <p class="lead">Gameplay reports what happened (a jump, a level finished without building) as a gameplay tag. Project settings map tags to Steam stats, and Steam’s own progress thresholds unlock the achievements.</p>
-        <div class="compare">
-          <div>
-            <h5>August: my own ledger</h5>
-            <p>Achievements were DataTable rows, and a local ledger was the source of truth with Steam and Epic as mirrors, so it worked in the editor and offline. It had per-run and compound achievements and progress toasts, and generated the Steam ini.</p>
-          </div>
-          <div>
-            <h5>September: Steam is the truth</h5>
-            <p>The local cache and Steam ended up fighting each other, so I replaced it. Counts now live only in Steam stats, written through <code>ISteamUserStats</code>. The local cache, the achievement queries and the ini generator are gone, and the code shrank by more than a third.</p>
-          </div>
-        </div>
-        <ul>
-          <li><strong>One machine counts for one player.</strong> A report always means “this happened to me”. A team event goes to the host, which multicasts it so every machine reports it for its own player.</li>
-          <li><strong>Reads guard writes.</strong> Adding to a stat reads it first, and a failed read means no write, so a total Steam hasn’t loaded yet is never overwritten with a made-up one.</li>
-          <li><strong>Resets in the right order.</strong> Run-scoped stats reset at the save system’s boundaries: store, zero, store again. Steam evaluates unlocks when stats are stored, so zeroing a peak before it’s stored would silently skip the achievement.</li>
-        </ul>
-        <figure class="code" data-lang="C++" data-name="USteamStatSubsystem::ApplyResetScopes">
-<pre><code>// MANDATORY, and first. Steam evaluates achievement auto-unlock at StoreStats,
-// not at SetStat, so a run-scoped stat zeroed before its peak has been stored
-// is a threshold that silently never fires.
-StoreNow();
-
-for (const FSteamStatBinding&amp; Binding : FlatBindings)
-{
-    const bool bMatches =
-        (Binding.Reset == ESteamStatReset::Session &amp;&amp; bClearSession)
-        || (Binding.Reset == ESteamStatReset::Run &amp;&amp; bClearRunScope);
-
-    if (bMatches &amp;&amp; FSteamStatStore::TrySetStat(Binding.SteamStatName, 0))
-    {
-        bUnstoredChanges = true;
-    }
-}
-
-// Store the zeros. Without this they never leave the process.
-StoreNow();</code></pre>
-          <figcaption>Condensed from SteamStatSubsystem.cpp: the counter and the session-implies-run flag are left out.</figcaption>
-        </figure>
-        <p>The designers’ achievement list was five sentences, like “travel x metres on just the default raft”. The rules I set for them: a streak lives inside one run and resets on any weld, loose parts on the deck are fine, distance is measured in the horizontal plane so falling off doesn’t count, and the raft is measured once on the host as a team stat so everyone aboard gets credit. A server-only tracker component on the raft samples it twice a second with a teleport cap and reports growth of the record rather than every sample, which is what makes Steam’s 30-second upload throttle safe to live with. In October 13 stats were bound, all of them wired by the designers in project settings. At release there are 37, behind 35 achievements.</p>
-        <p>Cosmetics build on both systems. A designer can lock any row of a cosmetics DataTable behind a Steam achievement, a stat reaching a value, or an <code>Unlock.*</code> tag fired from Blueprint; in the released game 110 cosmetics unlock through tags and 28 through achievements. Unlocks are checked whenever a stat changes or Steam stores stats, saved straight away as permanent player data, and handed to the UI once, so a popup and the end-of-run screen never both show the same hat. The editor gets a one-line picker for table and row.</p>
-        <figure class="fig fig--pair">
-          <div class="fig__frame">
-            <img src="../assets/img/raftcraft/cosmetics-unlocked.jpg" alt="Goblin customisation screen with a grid of hats such as a crown, a cap and bunny ears" width="1200" height="675" loading="lazy">
-            <img src="../assets/img/raftcraft/cosmetics-locked.jpg" alt="The same customisation screen on a fresh save, with every hat slot showing a padlock" width="1200" height="675" loading="lazy">
-          </div>
-          <figcaption>The customisation screen with hats unlocked, and the same screen on a fresh save.</figcaption>
-        </figure>
-
-        <h3>Stacking hats, and seeing each other’s</h3>
-        <p>The mirror’s hat tab is really hats, hair and face wear, and the designers wanted them to stack unless they clash. The worn list is now a list, saved as permanent player data, with two ways to decide a clash that a designer switches between: slot tags on each row (11 zones at first, simplified in November to Head and Face across the hat table), or the meshes themselves. The mesh test voxelises both items in the hat anchor’s space and calls it a clash when they touch over 3% of the smaller one’s surface or one hides half of the other from every side. It matched an offline measurement on all 2,926 pairs of the 77 hat meshes and costs about 0.4&nbsp;ms per pair. My first play test of it looked like a mirror bug, every old hat piling up on the goblin: a component can only be destroyed by the actor that owns it, so the clear now goes through the character.</p>
-        <p>Three days before the Steam test the team reported that nobody could see the host’s outfit, and clients saw each other’s only sometimes. From a graph dump and a headless probe of the component’s defaults, three causes: the customisation component never replicated, so its five replicated names never left the server and looks only travelled as one-shot multicasts to whoever was already connected; the host never sent its own, because its check ran in BeginPlay, before possession; and the OnReps called a server RPC, which the engine drops from anyone but the owner. I rewired the Blueprint so looks are pushed from the replicated names when a pawn is possessed and drawn by the OnReps, and deleted the server-apply path.</p>
-
-        <h3>Thirty-five achievements</h3>
-        <p>In mid November every achievement became my responsibility: 35 on Steam, with a hat locked behind most of them. I kept one flat file in the repository, a row per achievement with its status, the stat behind it and the exact function or Blueprint node that counts it, and worked down it. The rule from October, C++ measures and Blueprint reports, gave way where one place in C++ could see what a dozen Blueprints couldn’t.</p>
-        <ul>
-          <li><strong>A tracker on every machine.</strong> A world subsystem counts its own player’s biome clears, deathless clears, seconds in liquid and fire damage. The server counts what only it can know, such as a death that follows a friend’s push, and reports it to that one player’s machine.</li>
-          <li><strong>Not every death goes through health.</strong> A cannonball kill and some of the gambling parts call the kill function directly, so no death event fires. Every death does end in the respawn hold on the raft, so the hold going true is the signal.</li>
-          <li><strong>Team records.</strong> Most parts at once and distance on a bare raft were reported as growth by a tracker on the raft. A host change respawns the raft with a fresh tracker inside the same run, so a 30-part raft was counted again as 60, and a mid-run joiner only ever got what grew after they arrived. The host now publishes each record on the game state, and every machine adds only what its own stat is missing.</li>
-          <li><strong>Only under way.</strong> Seconds in liquid or damage from fire could be farmed standing in the lair. Those bindings carry a flag, and their reports are dropped until a raft has set off.</li>
-          <li><strong>Steam’s own rules.</strong> A stat pushed past its configured maximum is reverted without an error. The link from achievement to stat is by name, so renaming a linked stat breaks the achievement editor until the old name is back: add the new stat, relink, then retire the old one.</li>
-        </ul>
-        <p>For nine days in late November no clear was counted at all. An unrelated change to the difficulty screen had dropped the one call that reports it, and nothing fails when a stat is simply never sent. I found it from a log line that had stopped appearing. The development build also got a command that completes every locked achievement by raising its stat to the goal in Steam’s schema, for testing the unlocks end to end. It is compiled out of Shipping and refused in playtest mode, so it can’t touch a tester’s account.</p>
-
-        <h2>Saved Rafts and the 64 KB Limit</h2>
-        <p class="lead">The party’s raft carries over from one lair to the next. A teammate built the first version; I moved its storage into team data, so host migration carries it and clients can read it, and then it broke a real session.</p>
-        <p>In a three-player playtest, six stored rafts added up to 71,989 bytes. Team data replicates as part of the game state, a reliable bunch can’t be larger than 65,536 bytes (its size field is 16 bits) and can’t be split, so the engine refused the whole bunch. The run index was in the same bunch, so every client stopped receiving run boundaries and lost control of their character for the rest of the session.</p>
-        <ul>
-          <li>Only the most recent raft was ever read, so storage became a single raft.</li>
-          <li>Each capture is measured with the save archive before it’s published: refused at 65,536 bytes with a clear error and the previous raft kept, and a warning from 32,768. Real rafts are 36–64 parts; the largest measured 39,493 bytes.</li>
-          <li>A capture identical to the stored raft isn’t republished. Players pull the save lever again and again, and those republishes had been most of this data’s network traffic.</li>
-          <li>Four automation tests pin the limits, including a real 64-part raft and the six-raft payload from that playtest.</li>
-          <li>In November the stored raft got its own wire format, a palette of part classes plus quantised poses, and the limits are checked against that measured size. Pose records carry their run index, after a test in which the lever appeared to do nothing: it had put the raft at the previous run’s pose.</li>
-        </ul>
-        <p>Rebuilding a saved raft costs money for every part the level’s material shop didn’t already provide. The bill is a pure function that takes the free stock as an argument, because that pool only exists on the host, and a client reading it would price every part. The stock is replicated on the rebuild pad, so host and client show the same price. In Blueprint, the designer’s lever is just <code>BaseCost + CostPerPart × GetRebuildUnaccountedPartCount</code>.</p>
-        <figure class="code" data-lang="C++" data-name="USavedPlatformLibrarySubsystem::ComputeRebuildBill">
-<pre><code>// What the material shop put in this level and nobody has used yet. Comes
-// in as an argument rather than being read off UFreeMaterialPoolSubsystem,
-// because that pool only exists on the host: a client reading it would find
-// it empty and price every single part.
-TMap&lt;UClass*, int32&gt; FreeByClass;
-FreeByClass.Reserve(FreeStock.Num());
-for (const FFreeMaterialStock&amp; Entry : FreeStock)
-{
-    if (Entry.PartClass != nullptr)
-    {
-        FreeByClass.FindOrAdd(Entry.PartClass.Get()) += Entry.Count;
-    }
-}
-
-for (const TPair&lt;UClass*, int32&gt;&amp; Pair : NeededByClass)
-{
-    FSavedPartBillLine&amp; Line = Bill.Lines.AddDefaulted_GetRef();
-    Line.PartClass = Pair.Key;
-    Line.NeededCount = Pair.Value;
-    Line.FreeAvailable = FreeByClass.FindRef(Pair.Key);
-    Line.UnaccountedCount = FMath::Max(0, Line.NeededCount - Line.FreeAvailable);
-    Bill.UnaccountedPartCount += Line.UnaccountedCount;
-}</code></pre>
-          <figcaption>Condensed from SavedPlatformLibrarySubsystem.cpp, comments rewrapped.</figcaption>
-        </figure>
-        <figure class="fig fig--wide">
-          <div class="fig__frame"><img src="../assets/img/raftcraft/raft-lava.jpg" alt="Two goblins on a raft of dark planks built out from the keystone’s glowing circle, floating on a lake of lava under a giant skull" width="1600" height="900" loading="lazy"></div>
-          <figcaption>A raft on the lava, built out from the keystone’s circle: the structure the save and rebuild path carries from lair to lair.</figcaption>
-        </figure>
-
-        <h2>Voice Chat Over Steam</h2>
-        <p class="lead">Three earlier attempts at proximity voice were parked in Legacy rather than deleted, since none of them were mine. What shipped is the engine’s own VOIP, wired where it can’t be forgotten, plus a goblin filter that each listener can switch off.</p>
-        <ul>
-          <li><strong>The talker lives on the player state,</strong> not on a component a designer has to remember to add, which is how the first attempt died. The state re-points it at whichever pawn it owns, from the three events that arrive in no fixed order. Nothing in the engine registers a local talker, so the game does, on the first key press. First proof over Steam was on 9 September, two machines, and the first run was silent: a talker with attenuation but nothing to attach to plays nothing at all.</li>
-          <li><strong>Push to talk is one config key,</strong> and the project had it in the wrong ini, where the engine never read it. Moving it was the whole fix, and a second key in the same section had been ignored for the same reason.</li>
-          <li><strong>The goblin filter is applied at playback, per listener.</strong> A project setting maps a tag to a source effect chain (the one in the game is ring modulation, a waveshaper and a filter, which I built), the player’s choice replicates on their state like their colour, and each machine decides whether to apply it, so any player can make everyone sound normal for themselves. The engine only assigns non-null settings, so the off switch has to be an empty chain asset, never null, or the filter stays on.</li>
-        </ul>
-        <p>Travel kept breaking it. A four-player test in which every death crashed every client turned out to be a voice packet decoded during the travel: the engine creates a synth component for it on the world being torn down, and garbage collection reaches it after the scene is gone. My first sweep ran at the start of travel and missed packets that arrived 24&nbsp;milliseconds later; the one that works runs from the world-cleanup delegate and filters on the world the delegate hands over, because by then the kept actors have already been moved into the new world and <code>GetWorld()</code> lies. That fix then muted every client after a travel: the old controller’s End Play unregistered the talker 76&nbsp;milliseconds after the new world had armed it, so the release now checks first whether the controller has been superseded. And a listen server never re-registered remote talkers after a travel at all, because the engine only does that at login; the player state now does it itself.</p>
-
-        <h3>Silence that was a limiter</h3>
-        <p>In early November the audio team reported that nobody could be heard since a settings change. Two Blueprint mistakes in my own rewire were real, a console command built without its space and a saved default of zero, and fixing them changed nothing. So I pushed a 440&nbsp;Hz test tone through the engine’s own voice path in a headless session and recorded each stage. The tone was generated and routed correctly; the voice submix put out exact digital zeros; only the reverb send reached the master, which was the audio team’s complaint word for word: wet only. The submix carried a multiband limiter with no bands, and in 5.8 an empty multiband compressor returns before it has set its frame size, so its pass-through copies zero bytes. One band in the preset fixed it. The tone, a submix recorder and an on-screen readout of every talker stayed in as development commands.</p>
-
-        <h3>Volume per player</h3>
-        <ul>
-          <li><strong>The player’s own mic.</strong> Gain, a choice of capture device, and a threshold slider with a live level meter. The noise gate measures the raw mic before gain, so gain can’t open a quiet mic, and Windows capture applies gain without a clamp: past full scale the samples wrap, and louder becomes broken and quieter. The readout warns before that.</li>
-          <li><strong>Everyone else.</strong> A slider per player that multiplies the overall voice volume, in settings and on the pause menu’s player list. The engine’s voice settings have no volume field, so the value is applied to that player’s voice component each time they start talking, takes effect mid-sentence, and is saved by player id, so a rejoin or the next session restores it. Both lists follow joins and leaves on every machine.</li>
-          <li><strong>Who is talking.</strong> Talking state per player is exposed to Blueprint with a change event, from local capture and from each remote talker’s amplitude against the noise gate.</li>
-        </ul>
-
-        <h2>Performance on the Weakest Machine</h2>
-        <p class="lead">From 12 October the brief was “playable on the weakest machine possible”, a few weeks before release. The method: profile first, read only what the profile names, one hotspot per session, config changes late and code changes early.</p>
-
-        <h3>Where the frame goes</h3>
-        <p>The baseline was my own machine pinned to four cores: GPU-bound at 27–31&nbsp;ms, around 35&nbsp;fps, with the game thread at 7&nbsp;ms. Of about 3,900 draw calls a frame, 2,090 were shadow depths, and the camp cost the same GPU time as the lair with an idle game thread, so the cost came from the rendering setup. An A/B through the console settled it: shading quality from 3 to 0 moved nothing, shadow quality from 3 to 0 took the GPU from 27.3 to 12.0&nbsp;ms.</p>
-        <figure class="fig viz">
-          <div class="fig__frame viz__frame">
-            <div class="viz__table">
-              <table>
-                <thead><tr><th>Shadow quality</th><th>GPU ms</th><th>fps</th><th>Shadow depths ms</th><th>Shadow draw calls</th></tr></thead>
-                <tbody>
-                <tr><td>3 (Epic, what everyone had)</td><td>27.3</td><td>34.7</td><td>13.2</td><td>2,380</td></tr>
-                <tr><td>2</td><td>22.6</td><td>41.5</td><td>9.3</td><td>1,460</td></tr>
-                <tr><td>1</td><td>18.9</td><td>48.8</td><td>6.6</td><td>1,080</td></tr>
-                <tr><td>0</td><td>12.0</td><td>75.8</td><td>0</td><td>0</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <figcaption>The shadow A/B in the lair on 13 October, RTX 3060 at 1080p with the CPU limited to four cores. At shadow 0 the frame is nearly game-thread-bound, so the game thread is the next wall.</figcaption>
-        </figure>
-        <p>What that revealed was a settings bug. The one “Graphics Quality” dropdown set six scalability groups and never shadows, anti-aliasing, post-processing or foliage, so every player had been running Epic shadows whatever they chose, and the level they chose was being synced through Steam Cloud onto their other machines. The graphics subsystem below came out of that, with a rule I set for it: everything auto-detection can set must be reachable in the menu, so nobody sees the game look one way on a friend’s machine and can’t get it there on their own, even at a lower frame rate. I built the row widgets and rewired the settings screen myself: 11 groups and a render scale with an auto option, instant apply for everything except display mode, and “Use recommended settings” instead of a re-benchmark. I left the shadow thresholds alone on purpose, since the artist responsible wanted to look at shadow cost first; the team then turned dynamic shadows off project-wide.</p>
-
-        <h3>Every playtest is a measurement</h3>
-        <ul>
-          <li><strong>Performance summaries.</strong> Development builds write one CSV row per second (frame, game thread, render thread, GPU) with the machine’s specs at the top, and log averages, p99, hitches and stalls per level. A hitch is a frame over the larger of 50&nbsp;ms and twice the median; anything over a second is a stall and is kept out of the averages. A full per-pass engine profile runs alongside, so every playtest produces data by default and testers only have to send a folder.</li>
-          <li><strong>Trace capture from the menu.</strong> Testers record an Unreal Insights trace from tick boxes in the main or pause menu, so a slow playtest machine sends back a trace instead of a description. My first real capture, 2.3&nbsp;GB over six minutes of a Steam build, was unreadable: a counters channel started mid-session defines its stats once, the always-on profiler had already defined them, and Insights asserts. The rule since is one two-minute baseline per machine and no extra channels just in case.</li>
-          <li><strong>A crash the editor can’t show you.</strong> The first Steam build with the full profile crashed at frame zero, three launches out of three, because a profiler category for shader-precache compiles was switched on while a compile was already in flight. My local run never hit it, which is why a local run is not proof.</li>
-          <li><strong>Playtest mode.</strong> <code>-Playtest</code> makes a Development build look like Shipping to testers (no debug drawing, keys or menu) while keeping full logging, because the build server’s engine can’t turn logging on for Shipping. I set it up as a second launch option on the Steam test branch.</li>
-          <li><strong>Graphics presets.</strong> The engine benchmark runs on first launch and its scores are saved with a hardware fingerprint. Recommendations are recomputed from the scores at every launch, labelled “(Recommended)” across 11 settings groups, and the benchmark only runs again when the fingerprint (GPU, CPU, threads, RAM) changes. Before release I tightened the thresholds, since the engine’s had rated a throttling laptop Epic: Epic is never picked automatically, Cinematic is hidden, each preset has its own resolution scale and a fresh install starts at 1080p.</li>
-        </ul>
-        <figure class="fig fig--pair">
-          <div class="fig__frame">
-            <img src="../assets/img/raftcraft/main-menu-trace.jpg" alt="Raftcraft main menu with a trace capture panel: tick boxes for performance trace, detailed CPU timing, render and GPU commands, loading, worker threads and memory allocations" width="1600" height="900" loading="lazy">
-            <img src="../assets/img/raftcraft/graphics-settings.jpg" alt="Raftcraft video settings: graphics quality, a Use Recommended Settings button, render scale at 100 percent marked Recommended, and per-group quality dropdowns" width="1600" height="900" loading="lazy">
-          </div>
-          <figcaption>The trace capture panel on the main menu of a Development build, and the graphics settings with recommended values from the benchmark.</figcaption>
-        </figure>
-
-        <h3>Four machines, then a laptop</h3>
-        <p>With CSVs from a four-machine playtest the picture changed: the render thread was the limit on every machine, 12–17&nbsp;ms in the lair, with the GPU a co-limit only on the weakest card, and 6–7% of frames hitching on shader compiles and synchronous loads. Then a teammate’s laptop, an RTX 2070 Max-Q, sent three traces at Low, High and Cinematic:</p>
-        <ul>
-          <li><strong>70% of the GPU frame</strong> at Low was a magic mirror placed in the camp and the lair: two 1024² scene captures of the whole level, every frame, for the entire run. 9.2 of 13.1&nbsp;ms at Low, 39.6 of 71 at Cinematic. Fixed-size captures are also why the Low preset’s half resolution barely helped.</li>
-          <li><strong>The water blinked at Low</strong> because its edge ripple reads the distance to the nearest surface, and at the lowest global-illumination setting no distance field is built, so the node returns zero everywhere and the whole surface pulses. I had never edited a material before; the fix was three nodes that gate the ripple when there is no field, made in its owner’s asset with their agreement.</li>
-          <li><strong>After a minute at full load</strong> the laptop’s GPU dropped to a quarter clock for a few seconds every 6–10 seconds: no frame cap and no VSync. And auto-detect had rated it Epic at 100%, so the engine’s thresholds are too optimistic for this content.</li>
-        </ul>
-        <p>The report went out in the team’s format with each finding addressed to the asset’s owner, under two rules: say what is wrong and where and leave the fix to them, because you don’t know their intent or workflow; and change nothing in their assets. Buoyancy was next on that list: about 40 water actors ticking every frame, 120 water-level queries per floating body, five million array reads over a session, most of it interpreter overhead.</p>
-
-        <h3>The crashes that were GPU hangs</h3>
-        <p>For three weeks in September the “client crashes” in multiplayer tests were GPU device hangs with the same fingerprint on four machines and two GPU generations: a page fault in the ray-tracing dynamic geometry build. My first diagnosis blamed a 5.8 scalability default that put skeletal meshes into ray tracing; setting it back changed nothing, because that pass is fed by many kinds of geometry, each with its own switch. The only pass actually asking for a ray-tracing scene was Lumen’s hardware path, so one project setting turned it off and Lumen fell back to software tracing, which the project was already set up for. Verified on all four machines on 15 September, and still off.</p>
+        <p>Team data belongs to the host. It replicates to clients and never touches disk, and a write guard on each client reverts any local Blueprint write and logs it once. Player data belongs to the player’s machine and is never replicated. A lifetime ends at a boundary, which is any change in the session id or run index. A host change republishes the same pair, so it clears nothing.</p>
+        <p>Permanent data is written one variable at a time to Steam Cloud, so renaming a variable in a patch loses only that variable. A save that won’t load is copied to a local quarantine slot and the original is removed, so the same bad file doesn’t fail every launch. In the released game <code>BP_TeamData</code> holds 17 variables and <code>BP_PlayerData</code> holds 27.</p>
+        <p>The saved raft lives in team data too, and it once took a session down. In a three-player playtest six stored rafts added up to 71,989 bytes. A reliable bunch can’t be larger than 65,536, so the engine refused it, and every client lost control of their character. Storage became a single raft that is measured before it’s published and refused at the limit.</p>
+        <p class="more-link"><a href="saves/">Full write-up: saves, Steam Cloud and the 64 KB limit →</a></p>
 
         <h2>A Raft Any PC Can Host</h2>
-        <p class="lead">By November the frame was fine in an empty level and bad with a big raft in it. One rule decided where to look: a slow host is never fixed by picking a better host. Any player’s PC has to be able to host, so the work has to get cheaper on every machine.</p>
-
-        <h3>Sending only what changed</h3>
-        <p>Voice broke up for a moment after every fuse, weld or break. The assembly rebuilt its replicated member list whole on each change and stamped a new revision into every entry, and each entry carried its transform as 72 bytes of raw doubles, so one change to a 30-part raft cost about a full tick of a connection’s budget. I made the member list and the weld list fast arrays, diffed per member so only what moved is marked dirty, with quantised poses and the footprint’s points packed at 0.1&nbsp;cm.</p>
+        <p class="lead">By November the frame was fine in an empty level and bad with a big raft in it. Any player’s PC has to be able to host, so the work had to get cheaper on every machine.</p>
+        <p>Voice broke up for a moment after every fuse, weld or break. The assembly rebuilt its replicated member list whole on each change, and each entry carried its transform as 72 bytes of raw doubles, so one change to a 30-part raft cost about a full tick of a connection’s budget. I made the member list and the weld list fast arrays, diffed per member so only what moved is marked dirty, with quantised poses.</p>
         <figure class="fig viz">
           <div class="fig__frame viz__frame">
             <div class="viz__table">
@@ -719,131 +337,36 @@ for (const TPair&lt;UClass*, int32&gt;&amp; Pair : NeededByClass)
           </div>
           <figcaption>The same scripted session on the old and the new binaries, a host and two clients running headless on 9 November.</figcaption>
         </figure>
-        <p>On Steam the next day, with four players and a raft growing from 39 to 98 parts, 169 of 172 rebuilds passed with no voice drop and what saturation was left sat at level starts and ends. The same pass set the net tick rate to 60: at the engine’s 120, a host running under 120&nbsp;fps never reached the byte budget it had been given.</p>
-
-        <h3>Stalls at every rebuild</h3>
-        <p>Clients described the 18 November test as laggy input, but relay pings were 3–16&nbsp;ms, and of the client seconds that contained a frame over 100&nbsp;ms, 63 of 63 on one machine and 51 of 53 on another sat within a second of the host rebuilding the raft. Three causes, all in the build system a teammate owns and each fixed where it was:</p>
-        <ul>
-          <li><strong>Gap webs,</strong> the collision that closes holes between parts, re-cooked every convex hull they had on each change, synchronously, on every machine. I kept each web’s cooked hull, cooked new ones on a background task and added their beads one per frame. In a scripted growth from 22 to 58 parts the gap-filler cost per rebuild frame went from 35&nbsp;ms median and 123 worst to 1 and 10.</li>
-          <li><strong>An integrity check</strong> re-welded the whole raft on every client once a second for as long as one fused loot item disagreed with its listed pose: 45–67 compound-body rebuilds in a frame, at exactly one-second intervals, about half of those clients’ lost frame time. The disagreement came from replicated data, so re-welding could never cure it. Now the first failure re-welds, the second asks the server for a resync, and later ones back off from 2 to 32 seconds.</li>
-          <li><strong>Weld beads</strong> were one spline mesh component per rim point, 1,440 of them on a 58-piece raft, each with a transform update, a render update and a draw every frame the raft moved. One generated tube per bead in a single procedural mesh took a client’s game thread from 16.4 to 6.3&nbsp;ms and the host’s body sync from 10 to 1&nbsp;ms, the same as drawing no beads at all.</li>
-        </ul>
-        <p>The beads had been costing ten milliseconds a frame on every machine, and no headless run had seen it, because the test raft sat still and nothing was drawn. In the next Steam test, rebuild seconds peaked at a median of 14–19&nbsp;ms where they had been 69.</p>
-
-        <h3>Two kinds of input lag</h3>
-        <p>What was left was prediction. In the 19 November logs each pawn life was in one of two states, decided when it spawned. In the first, the pawn has lost its registration as a focal point of the physics replication LOD, because the engine removes a focal point registered in the same step its body was created and the pawn never asked again. The LOD then treats the player’s own pawn like any remote body: movement is pulled back and follows the server about five steps late. In the second, bodies in the LOD’s transition band request a rewind on every update, moving or not, 22–28 times a second. In the harness 66 of 75 pawn lives were in the first state. Re-asserting the registration every tick and extrapolating across the whole transition band fixed every life there, with own-pawn response at 82&nbsp;ms against about 145.</p>
-        <p>Then everything else between the key and the screen, each change tested on its own before it went in:</p>
-        <ul>
-          <li><strong>The driver’s low-latency mode.</strong> GPU-limited on an RTX 3060, the driver reported 83&nbsp;ms from simulation start to GPU done as the game then shipped, and 30 with the mode on.</li>
-          <li><strong>Actions on the press.</strong> Pick-up and drop start locally and are confirmed by the server: 182&nbsp;ms down to 53 at a 150&nbsp;ms answer time, with 91 of 91 predicted pick-ups confirmed and the refused and contested cases tested.</li>
-          <li><strong>Physics drawn one step sooner</strong> took own-pawn response from 41 to 24&nbsp;ms. I turned it off again two days later: on Steam, 7–11% of step frames on a replaying client overran the wait and were drawn a step behind, a visible jolt on a moving raft, and switching it off on one client removed almost all of that stutter.</li>
-          <li><strong>Throw prediction</strong> was built and rejected. Rollbacks changed the thrown part’s velocity right after launch in 28–48% of throws, and it landed metres from the server’s copy.</li>
-        </ul>
-        <p>Four of us played the set on Steam on 23 November. Latency was clearly better and nothing odd happened to the physics.</p>
-
-        <h3>An overnight campaign, and what it didn’t prove</h3>
-        <p>The last stutter was jumping in the lair with a big raft parked on the build pad. I ran the harness overnight: 86 sessions of a host and three clients, each arm changing one lever against a baseline in the same session. The cause looked clear. Every rewind replayed about 17 physics steps of a 92-piece raft resting against the lair’s per-triangle collision, 70–95&nbsp;ms each. Giving the build pad a simple collision of its own removed about two thirds of the parked stutter and a third of the host’s physics step, while thresholds and cooldowns did nothing and two engine options crashed outright against a welded raft.</p>
-        <p>A teammate made the pad change the next day, and on Steam it did not reproduce: the same step cost at the same raft size on the same PC. The harness’s flat, grown raft had overstated the pad’s share. The stutter with very large rafts went to the teammate who owns player networking and was parked for release.</p>
-
-        <h3>Freezing the chunks behind you</h3>
-        <p>A level is a chain of streamed chunks, and all of them ticked, simulated and replicated from start to finish. Now every chunk spawns frozen on every machine, with ticks off, bodies asleep and actors net-dormant on the host, and the host publishes a window of awake slots: the raft’s chunk and the next, any chunk with a player in it, and the end area. A chunk left behind gets 15 seconds of grace before it freezes again.</p>
-        <ul>
-          <li><strong>Thaw before unload.</strong> A dormant actor whose sublevel unloads is left dangling in the net driver’s object list, and the engine asserts after the next garbage collection. Dormancy is restored and flushed before any unload is requested.</li>
-          <li><strong>Frozen by where it is now.</strong> The first Steam test froze the raft’s own assembly actor, whose origin is wherever the raft was first fused, and clients then retried their welds every tick. Exempting everything always-relevant would have been the quick fix, but parts still have to freeze, so they are frozen by the chunk they are in now. Anything that moves more than a metre wakes, and freezes again once it has settled in a frozen slot.</li>
-          <li><strong>Effects.</strong> Niagara ignores component tick, so particle systems in a frozen chunk are paused by hand and resumed on thaw.</li>
-        </ul>
-        <p>Verified on Steam with four players over 12 transitions and a host migration. The gain is modest: actor ticking down a quarter and 3–4% less upload, because the far chunks were already beyond net cull distance and the upload lives where the raft is.</p>
-
-        <h2>Tools and Release Prep</h2>
-        <p class="lead">The rest is what a small team needs to find problems and ship: spawning driven by data, a way to read Blueprints as text, logs from several machines, a debug menu that works in a packaged build, and a repository cleared of dead code.</p>
-
-        <h3>Part spawning from the catalog</h3>
-        <p>Pit stops scatter random raft parts. The first spawner needed hand-built lists per spawner; my second version reads the part catalog other teammates maintain, so adding a row makes a part eligible. A designer picks categories and tier weights (Common 70, Rare 25, Epic 5 by default), and each tier’s weight is split evenly among its parts, so adding parts to a tier doesn’t change how often that tier appears. Placement can be strict, adjust to fit, or search upward and forward for a free spot that avoids the world and everything placed in the same request. It also spawns continuously and fills areas, with 15 automation tests on selection and the catalog query. An early version read a Blueprint struct by matching generated property names; I replaced it with typed C++ rows two weeks later.</p>
-
-        <h3>Reading Blueprints as text</h3>
-        <p>A Blueprint’s logic can’t be recovered by searching its <code>.uasset</code>, which was a large part of why one travel bug took so long to find. I wrote a commandlet that dumps any Blueprint to text: parent class; variables with their type, Category, default and replication flags; and every graph with its nodes, resolved call targets, pin values, links and RPC flags. Category is in there because it decides a save variable’s lifetime. It runs safely next to an open editor, it’s now the documented way to answer Blueprint questions in the repository, and it’s how I checked the Blueprint details on this page.</p>
-
-        <h3>Logs from several machines</h3>
-        <p>A teammate wrote the original log system, which writes a file per gameplay tag. I made it something to rely on in multi-machine playtests: cached file writers behind a lock instead of reopening the file on every line, UTF-8 that can’t flip encoding mid-file, net mode and frame columns with the process and PIE instance in the folder name, per-tag severity overrides from config, a compile-time switch that removes it from Shipping, and 9 automation tests.</p>
-
-        <h3>A debug menu that works in a packaged build</h3>
-        <p>The old debug menu was dead and nobody had noticed: nothing called it, every class its catalogs pointed at had been deleted, and its folder was excluded from cooking, so it had never worked in a Steam build at all. I replaced 3,300 lines of it with a Slate menu on F7: spawn any actor from lists the team keeps as data assets, server-validated so a client can’t spawn what isn’t listed, plus a host-only world panel to read and set difficulty, biome and seed and regenerate the world in place. It ships with no lists. While there I found that the world seed was the CPU’s cycle counter, a 32-bit timer that turned “random” into the current seed plus elapsed time, and changed both the menu and the level streamer to roll a real one.</p>
-        <figure class="fig fig--pair">
-          <div class="fig__frame">
-            <img src="../assets/img/raftcraft/debug-menu.png" alt="The debug menu panel: a World section with difficulty, biome and seed fields and a Regenerate button, then a Spawn section with a search box, a count and a list of parts such as Cannonball, Wood Pallet and Fishing Rod" width="548" height="900" loading="lazy">
-          </div>
-          <figcaption>The debug menu on F7 in a Development build: world controls at the top, then spawn lists the team fills in as data assets.</figcaption>
-        </figure>
-
-        <h3>Clearing out the dead code</h3>
-        <p>Before the release push I audited what in the project was actually live: 688 Blueprint graphs dumped and traced from the maps that ship, and every class reference in C++ checked. 261 of the 656 Blueprint assets were unreachable, along with 23 functions, 46 events and 84 variables inside live ones, two gigabytes of unused content and 27 class redirects nobody needed. The rules I set: a Legacy folder works as a delete, so every reference into it is removed rather than rerouted; paths inside it mirror the originals so anything can be dragged back; and nothing of anyone else’s goes without their sign-off. 218 files moved as pure renames, 53 config lines went, and I fixed the shipped Blueprints that broke once Legacy stopped loading, until 540 of 543 compiled. Legacy holds 55,000 lines of C++ in the released tree, about 30,000 of them mine.</p>
-
-        <h3>Localization from nothing</h3>
-        <p>Nothing was set up for translation when I started on it on 25 September, and I had never localized a game. A dry-run gather found 955 words, the two fonts had 85 and 80 glyphs with no accented letters, and 24 Blueprints built their on-screen text out of strings, which no gather can see. I converted those by hand, with one rule for the team: if the player can see it, it’s Text; if code compares it, it’s a Name. Swedish was the pilot: 607 entries exported, a translation imported and compiled, and the language menu fixed to actually set the culture.</p>
-        <p>The game shipped in ten languages. Getting there was mostly finding out what the pipeline does without telling you:</p>
-        <ul>
-          <li><strong>What gets gathered.</strong> The first full gather had 900 entries. Checked against the cooked build, 541 of them belonged to anything that ships; the rest were test maps, debug enums and dead widgets. The filters I wrote that day bit back twice, when the tutorial became a chunk and a test part became a real one: their text stayed English until each was added back as an exact include.</li>
-          <li><strong>Which font draws each character.</strong> I read each font’s character map out of its asset and checked every compiled string against the font that renders it. The artist’s extended Latin font went in, a handwriting font with 60,000 glyphs became the fallback for Cyrillic, kana, Hangul and Chinese, and the signs in the world, drawn with an offline font that only has the letters it was baked with, moved to a widget.</li>
-          <li><strong>Export reverts what was never imported.</strong> An export rewrites every translation file from the archive, so a hand edit that was not imported is gone after the next one. A German word a native speaker had replaced came back that way, and the compiled files in the repository were four weeks stale.</li>
-          <li><strong>Logic that compares display text.</strong> Two widgets decided what to show by comparing a translated name with an English literal, so those entries have to read the same in every language until the comparison uses an id.</li>
-          <li><strong>Text built from strings,</strong> again: a shop prompt appended its price to a string literal, which no gather will ever find. The fix is always a Format Text node.</li>
-        </ul>
-        <p>By December the whole loop of gather, export, import and compile ran headless from the command line in a few minutes, with a script checking placeholders, line breaks and glyph coverage in every language before anything was imported. The last pass went in nine days after release.</p>
-
-        <h3>The glowing raft</h3>
-        <p>In a multiplayer playtest the raft and the players glowed, on every machine including the host’s. Levels are built from chunks, each baked on its own as a standalone map and then streamed in moved and rotated. Baked lighting on scenery is stored per mesh and moves with it. Lighting for moving objects isn’t: it’s baked into a volumetric lightmap that can neither move nor rotate, and the scene holds only one. Anything spawned or picked up after a baked chunk streamed in was lit from that chunk’s misplaced volume, which in one Lava chunk held a strong white light 22&nbsp;m from where the raft starts.</p>
-        <p>There was a code workaround: the level streamer could give each chunk a new build-data id so its volume never loads. We fixed the content instead, so baked chunks work by construction. Every chunk now bakes sparse volume lighting samples instead of a volumetric lightmap, <code>r.IndirectLightingCache=0</code> stops the renderer reading those samples, and I rebaked all 62 chunks at Production quality. The bake had to run through the editor world, because the stock bake commandlet crashes when it saves a map containing a landscape, leaving the map and its lighting data out of step.</p>
+        <p>On Steam the next day, with four players and a raft growing from 39 to 98 parts, 169 of 172 rebuilds passed with no voice drop.</p>
+        <p>Clients still stalled whenever the host rebuilt the raft. The build system a teammate owns had three causes in it: collision hulls re-cooked synchronously on every change, an integrity check that could re-weld the whole raft once a second, and weld beads drawn as 1,440 separate components on a 58-piece raft. I fixed each where it was, and in the next Steam test rebuild seconds peaked at a median of 14–19&nbsp;ms where they had been 69.</p>
         <figure class="fig fig--wide">
-          <div class="fig__frame"><img src="../assets/img/raftcraft/lighting-bug.jpg" alt="The lighting bug in a playtest recording: raft planks lit bright orange with glowing yellow seams beside darker, normally lit pallets" width="1600" height="726" loading="lazy"></div>
-          <figcaption>The bug in a playtest recording from 13 October: parts spawned or picked up after a baked chunk streamed in are lit far too bright. Compare the dark pallets at the edges.</figcaption>
+          <div class="fig__frame"><img src="../assets/img/raftcraft/raft-lava.jpg" alt="Two goblins on a raft of dark planks built out from the keystone’s glowing circle, floating on a lake of lava under a giant skull" width="1600" height="900" loading="lazy"></div>
+          <figcaption>A raft on the lava, built out from the keystone’s circle.</figcaption>
         </figure>
+        <p class="more-link"><a href="netcode/">Full write-up: deltas, rebuild stalls, input lag and frozen chunks →</a></p>
 
-        <h3>Three bugs from the last weeks</h3>
-        <ul>
-          <li><strong>Blank pictures on the reward cards.</strong> Item pictures are one-shot scene captures. A packaged build creates no render proxy while a mesh’s shaders are still precaching, and any graphics settings change clears the precache table. After a mid-session settings change, an item whose materials nothing alive was using rendered empty the first time it was offered and fine the second. The editor never delays, so it can’t be seen there. Captures now wait in a queue until the mesh reports it is ready.</li>
-          <li><strong>A fullscreen setting that froze the party.</strong> The settings checkbox chose exclusive fullscreen, which the engine drops whenever the window loses focus, and each flip is a synchronous resize of 0.6–3.7 seconds on the host: long enough that every client’s outage guard fired, 13 times in four minutes. The resolution parser next to it only worked when width and height had the same number of digits. The setting is now a list of window modes with borderless among them, and the parser is fixed. Exclusive mode is still offered, so a host who alt-tabs out of it can still cause this.</li>
-          <li><strong>The slow magic hand.</strong> Now and then a grappled part crawled back over four seconds instead of one, also in solo play. It reproduced only above about 120&nbsp;fps against the 60&nbsp;Hz physics step, and only on bodies that were asleep when the pull began: setting a velocity wakes the body without stamping its state, so a stale “sleeping” result from the physics thread kept zeroing it. One wake node in the Blueprint took 7 slow reels of 24 to 0 of 74. A second bug hid behind it, a hand that never started under packet loss because its start was two unreliable messages: 76 of 232 reels, then 0 of 284 once they were reliable.</li>
-        </ul>
-
-        <p>I also moved the project from Unreal 5.7 to 5.8, which meant fixing the bundled plugins and replacing a network physics component subclass that 5.8 no longer lets you link against.</p>
-
-        <h2>The Blueprint Side</h2>
-        <p class="lead">The C++ is the part a diff shows. 179 of my 456 commits touch Blueprint or map assets, 88 of them nothing else, and some of the work that mattered most was done in graphs, usually in Blueprints the C++ exists to serve.</p>
-        <ul>
-          <li><strong>Run flow.</strong> In <code>BP_RunGameMode</code>: the Handle Join Ready override that decides what a late joiner gets, the all-players-dead check that replaced a pawnless player counting as alive (found in a four-player freeze where a revive landed 314&nbsp;ms before a wipe and left every client at 0.4&nbsp;fps with no physics bodies), and the switch of wipe, level end, lobby start and debug win to Request Run Transition. In <code>BP_LevelEndController</code>, an End Play that removes the end-sequence widgets and restores the HUD, since nothing reloads the world to do it any more.</li>
-          <li><strong>Host migration’s Blueprint half.</strong> <code>BP_GameInstance</code> binds the migration events to session creation and a tagged session search with retries, so a follower finds the new host without being Steam friends, and now hosts straight into the session world. Eight Blueprints that read team data behind Delay nodes were rewired to the Wait For Team Data node.</li>
-          <li><strong>The player.</strong> <code>BP_PlayerController</code> carries the local-pawn and run-teardown events, the voice filter keys, the saved-raft levers and the lose screen’s cleanup. On <code>BP_PhysCharacterBase</code> the three per-tick RPCs went unreliable and the other 22 stayed reliable, and its hat components are cleared through the owner. <code>BP_PlayerDeath</code> got a respawn that searches upward for a free capsule instead of forcing the player into the raft.</li>
-          <li><strong>Save containers and cosmetics.</strong> <code>BP_PlayerData</code> and <code>BP_TeamData</code> are the two containers designers fill in. <code>BP_GoblinCustomisation</code> went from a single hat to a worn list, then to replicated looks with OnReps, and the mirror widget followed it.</li>
-          <li><strong>Settings and tools UI.</strong> The graphics rows, preset and “Use recommended settings” in <code>WBP_Settings</code>, the trace capture panel with a caption on every box, the language menu, and the Steamworks launch options that give the test branch a Debug and a Playtest launcher.</li>
-          <li><strong>Content.</strong> 62 streamed chunks moved to sparse volume samples and rebaked, three lever Blueprints that no longer load on clients, the goblin voice filter chain, a water material’s ripple gated against a missing distance field, 24 Blueprints converted to localizable text, and the parts catalog migrated from a Blueprint struct to a native one with its function library repaired by hand.</li>
-          <li><strong>Achievements and the last fixes.</strong> Three fixes and thirteen steps across 24 Blueprints for the achievements: who lit the campfire, who fired the cannon, a boulder that credited the player it landed on. Then the wake node and reliable start in the magic hand, the capture queue in the item preview, the window mode list in settings, the voice rows on the pause menu, and a world-text widget that replaced the baked-font signs.</li>
-        </ul>
-        <p>Most of this started from reading graph dumps of other people’s Blueprints, which is why the dump commandlet exists.</p>
-
-        <h2>Results</h2>
-        <ul>
-          <li>Raftcraft came out on Steam on 9 December 2026, in ten languages, and was patched to 1.0.7 in its first week.</li>
-          <li>A wipe resets the attempt without disconnecting anyone, and late joiners arrive into the existing world, team state and raft instead of an empty level.</li>
-          <li>When the host leaves, the party elects a new host, reconnects and continues the same run with the same raft.</li>
-          <li>Designers add saved data by picking a Category in a dropdown. Saves sync through Steam Cloud, and a corrupt save is set aside instead of failing every launch.</li>
-          <li>Wipes and level ends rebuild the lair in place in four to seven seconds, with no map reload and the same layout on every machine, proven over 229 scripted transitions and the first four-player Steam test.</li>
-          <li>Voice chat works over Steam with proximity, a goblin filter any listener can switch off, a volume slider per player, and no gap at a reset.</li>
-          <li>All 35 achievements run on 37 bound Steam stats, with team records that survive a host change, and about 140 cosmetic unlocks go through the same systems. Hats stack, and everyone sees everyone’s.</li>
-          <li>A fuse or a break costs each client tens of bytes where it cost five kilobytes, and a raft rebuild no longer stalls every machine in the session.</li>
-          <li>The saved raft can no longer take a session down: its size is checked against the network limit before it’s ever sent.</li>
-          <li>Every tester build writes per-second performance data with the machine’s specs, and the two largest costs found, shadows at half the GPU frame and a mirror at 70%, went to their owners with numbers.</li>
-          <li>Testers record their own performance traces, and graphics settings start from a benchmark of their machine with every value reachable in the menu.</li>
-          <li>Superseded systems, mine included, are archived where the build skips them, so new code isn’t written against dead APIs.</li>
-        </ul>
+        <h2>More From the Project</h2>
+        <p>The rest of the work has its own pages, along with the full versions of the sections above. 179 of my 456 commits touch Blueprint or map assets, and that side is covered under Tools and Release Prep.</p>
+        <nav class="dives" aria-label="Raftcraft write-ups">
+          <a href="co-op/"><strong>Co-op Without a Dedicated Server</strong><span>Resets that keep everyone connected, the join gate for late joiners, host migration, and what the host’s uplink is spent on.</span></a>
+          <a href="run-flow/"><strong>Runs That Never Reload the Map</strong><span>The session world, the run transition director and a headless four-machine test harness.</span></a>
+          <a href="saves/"><strong>Saves and Saved Rafts</strong><span>Lifetimes chosen in a dropdown, Steam Cloud, corrupt saves and the 64 KB limit.</span></a>
+          <a href="netcode/"><strong>A Raft Any PC Can Host</strong><span>Delta replication for the raft, stalls at every rebuild, two kinds of input lag and frozen chunks.</span></a>
+          <a href="build-system/"><strong>Build System, Four Versions</strong><span>Two months of welding and graph replication that the team replaced, and what carried over.</span></a>
+          <a href="achievements/"><strong>Steam Stats, Cosmetics and Achievements</strong><span>37 Steam stats behind 35 achievements, cosmetic unlocks and hats that stack.</span></a>
+          <a href="voice/"><strong>Voice Chat Over Steam</strong><span>The engine’s VOIP, a goblin filter per listener, travel bugs and a limiter that output silence.</span></a>
+          <a href="performance/"><strong>Performance on the Weakest Machine</strong><span>Profiling data from every playtest, graphics presets, a laptop’s traces and the GPU hangs.</span></a>
+          <a href="tools/"><strong>Tools and Release Prep</strong><span>Blueprint dumps, a debug menu, dead-code cleanup, localization in ten languages and the Blueprint side.</span></a>
+        </nav>
 
         <h2>What I’d Change</h2>
         <ul>
-          <li><strong>Get it playable, and agreed on, before it gets big.</strong> V4’s first version had editor authoring, rollback and 18 tests before anyone had played with it, and in the end the team built on a teammate’s simpler system that content was already moving to. A playable slice and a conversation in week one would probably have saved most of June.</li>
-          <li><strong>Keep the tests through the merge.</strong> To keep my merge to main small, I deleted the save and run-flow tests and a two-process network test. Nothing covers saves, Steam Cloud or host migration now. They belong in a test module that merges with the code.</li>
+          <li><strong>Get it playable, and agreed on, before it gets big.</strong> Build System V4 had editor authoring, rollback and 18 tests before anyone had played with it, and the team ended up building on a teammate’s simpler system. A playable slice and a conversation in week one would probably have saved most of June.</li>
+          <li><strong>Keep the tests through the merge.</strong> To keep my merge to main small, I deleted the save and run-flow tests and a two-process network test. Nothing covers saves, Steam Cloud or host migration now.</li>
           <li><strong>Budget replicated data from day one.</strong> The raft size limit came from a broken playtest. Every replicated container should have had a measured size and a ceiling from the start.</li>
-          <li><strong>Automate the Steam half too.</strong> The headless harness now covers wipes, level ends, late joins and host loss on one PC, and it found four bugs in a day that weeks of playtests had missed. What it can’t cover is Steam sessions, voice and rendering, which is where the raft bug on 29 October lived. Two packaged builds driven by the same scripts would close that gap.</li>
-          <li><strong>Take travel out first.</strong> Nearly every multiplayer bug on this page, the carried-over actors, the voice crash, the mute after travel, the join gate, the chunk order, was a symptom of reloading the map mid-session. Removing the reloads took four days in October and deleted the whole class of bug. Had the session world existed in August, most of the hardening above would never have been needed.</li>
-          <li><strong>Test with the raft moving and the game drawing.</strong> Weld beads cost ten milliseconds a frame and no headless run could see it, because the test raft was parked and nothing was rendered. The overnight campaign made the opposite mistake, with a result that was clean in the harness and didn’t survive Steam. I’d confirm a harness result in a real session before anyone acts on it.</li>
+          <li><strong>Take travel out first.</strong> Many of the multiplayer bugs I fixed before late October (the carried-over actors, the voice crash, the join gate, the chunk order) were symptoms of reloading the map mid-session. Removing the reloads took four days. Had the session world existed in August, most of that hardening would never have been needed.</li>
+          <li><strong>Automate the Steam half too.</strong> The headless harness found four bugs in a day that weeks of playtests had missed, but it can’t cover Steam sessions, voice or rendering. Two packaged builds driven by the same scripts would close that gap.</li>
+          <li><strong>Confirm a harness result in a real session.</strong> Weld beads cost ten milliseconds a frame and no headless run could see it, because the test raft was parked and nothing was drawn. An overnight campaign later gave a clean result that didn’t survive Steam.</li>
         </ul>
 
         <aside class="project-cta" aria-label="Project links">

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runs That Never Reload the Map · Raftcraft — Ossian Däckfors</title>
+  <meta name="description" content="How Raftcraft stopped reloading the map between runs: one session world, a run transition director, replicated phases, and a headless harness that runs four machines on one PC.">
+  <link rel="canonical" href="https://ossiandackfors.com/raftcraft/run-flow/">
+  <meta name="theme-color" content="#0a0c0f">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Ossian Däckfors">
+  <meta property="og:title" content="Raftcraft · Runs That Never Reload the Map">
+  <meta property="og:description" content="How Raftcraft stopped reloading the map between runs: one session world, a run transition director, replicated phases, and a headless harness that runs four machines on one PC.">
+  <meta property="og:url" content="https://ossiandackfors.com/raftcraft/run-flow/">
+  <meta property="og:image" content="https://ossiandackfors.com/assets/img/raftcraft/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <script src="../../assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../../" aria-label="Ossian Däckfors, home"><span class="brand__mark">OD</span><span class="brand__name">Ossian Däckfors</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="../../#projects">Projects</a>
+        <a href="../../#about">About</a>
+        <a href="../../#contact">Contact</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a class="nav__resume" href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="project-hero project-hero--sub">
+      <div class="container">
+        <a class="back-link" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg> Raftcraft</a>
+        <div class="project-hero__body">
+          <span class="eyebrow">Raftcraft · Write-up 02 of 09</span>
+          <h1>Runs That Never Reload the Map</h1>
+          <p class="project-hero__lede">Hardening travel in August made resets survivable. In late October I removed them: from hosting to leaving, the session stays in one world, and the lair is rebuilt in place.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="container project-layout">
+      <nav class="toc" aria-label="On this page"><p class="toc__title">On this page</p></nav>
+
+      <article class="prose">
+        <h2>Why travel had to go</h2>
+        <p>Every wipe and every level end was a seamless travel back into the same map. A host log from the 16 October playtest had 13 of them in one session, each cutting the voice chat for about 0.3&nbsp;seconds and dropping 574 voice packets to congestion. Before deciding anything I had every travel caller in the project’s 535 Blueprints dumped and read, and the picture was worse than the voice gap:</p>
+        <ul>
+          <li>The join gate didn’t hold. A client with no game state yet reported ready after 0.4–1.1&nbsp;seconds, while the host’s chunk chain finished 1.4–4&nbsp;seconds later.</li>
+          <li>Every client missed the first chunk’s spawn multicast on every travel, because it was sent while they were still loading, then caught it up 1.3–3.9&nbsp;seconds later appended at the wrong end of the layout. My own client crashed three times in the physics collision filter, each within a second of that catch-up.</li>
+          <li>Unloaded chunk instances never left the streaming list, and about 40 lair Blueprints only worked because the reload reset them.</li>
+        </ul>
+        <p>I wrote the brief as a question: eliminate server travel, prefer multiplayer correctness and a predictable lifecycle over my own first idea, and build nothing until the open questions were settled. The design that came out of it: one shell map, <code>L_Session</code>, that holds the camp and the lair as level instances; a run transition director on the game mode as the only way to move between runs; the lair loaded as a freshly named instance every run, so a reload never meets a half-unloaded copy of the previous one; pawns respawned for every run; a fade and loading overlay as the curtain; and a timeout that falls back to the old travel path, so the standalone maps stay playable and the whole thing is three settings away from being switched off.</p>
+
+        <h2>One entry point, replicated phases</h2>
+        <p>Blueprints used to call the sessions plugin’s travel node directly from four places. They now call one node, <code>Request Run Transition</code>, with a reason tag, what should change about the world (replay the seed, a new seed in this biome, a new biome) and an optional destination, and the director decides whether that is an in-place rebuild or a travel. Every transition gets an id, replicated with its phase, and every log line on every machine carries <code>[T7 Loading C]</code>, so one transition lines up across four logs.</p>
+        <ol class="flow" aria-label="In-place run transition">
+          <li><span class="flow__k">Curtain</span><span class="flow__v">local fade, 0.5 s before anything moves</span></li>
+          <li><span class="flow__k">Tear down</span><span class="flow__v">pawns, raft, parts, loot, then the area</span></li>
+          <li><span class="flow__k">Wait</span><span class="flow__v">until the old instance has left every machine</span></li>
+          <li><span class="flow__k">Rebuild</span><span class="flow__v">new instance name, new chunk chain, players re-gated</span></li>
+          <li><span class="flow__k">Resume</span><span class="flow__v">or travel after 45 s if it never gets there</span></li>
+        </ol>
+        <p>The join gate is now keyed by transition id: no game state means not ready, and a client waits until its game state’s transition id reaches the one it was gated on. Chunk records carry a layout id, catch-up is sorted into the host’s placement order, and the host rounds chunk rotations to what the network will carry before placing them. That last one came from the first Steam test of the diagnostics, where host and client layout checksums never matched: rotators replicate as compressed shorts, so the two sides had been placing chunks up to 0.003° apart all along.</p>
+        <p>The spawn bugs were the engine’s habits. On arrival it stores a start spot before the area exists, finds nothing, and falls back to the world origin, which in the shell is under the raft pad. So the game mode now only honours a real player start in the current area, picks a distinct free start per player per transition, and holds any client that reports ready before the host’s own area is visible, because a client can finish loading first and be spawned onto nothing.</p>
+        <figure class="code" data-lang="C++" data-name="FRunAreaRecord (RunAreaComponent.h)">
+<pre><code>/** Which area the session world shows, under which instance name. */
+USTRUCT()
+struct FRunAreaRecord
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    TSoftObjectPtr&lt;UWorld&gt; Level;
+
+    /** Authored by the server and used verbatim everywhere, so actors
+     *  inside resolve across the network. */
+    UPROPERTY()
+    FString InstanceName;
+
+    /** A new world: what the previous run loaded beside its area (its
+     *  biome's lighting) goes before this one comes. */
+    UPROPERTY()
+    bool bNewWorld = false;
+};
+
+/**
+ * Replicated as one value rather than as load and unload events, so a
+ * late joiner and a client that missed a change both end up with the
+ * current area. A fresh name per run means a reload never meets a copy
+ * of the previous run that a machine has not finished unloading.
+ */</code></pre>
+          <figcaption>From RunAreaComponent.h, comments rewrapped. The component lives on the game state; its OnRep loads or unloads the area on every machine.</figcaption>
+        </figure>
+
+        <h2>Four machines on one PC</h2>
+        <p>Nobody can playtest a hundred wipes. So the day the in-place path first worked, I built a harness that runs a host and up to three clients headless on one PC: no rendering, no sound, no Steam, a script command inside the game that waits for a phase or a pawn count, runs console commands and logs, and PowerShell around it that launches a scenario, collects every machine’s log and writes a per-session analysis. It lives outside the repository.</p>
+        <ul>
+          <li><strong>First run, 28 October:</strong> 13 scenarios, 35 game processes, 118 transitions. Every transition reached Playing on every machine; 231 of 231 client layouts matched the host’s checksum; 355 spawns, each on its own free start; actor and object counts flat over 22 wipes. Rejoining during a wipe, joining during the first load, the timeout fallback and host migration inside the shell all passed.</li>
+          <li><strong>It found</strong> four Blueprint bugs that travel had been hiding: the lose screen was never removed (3 widgets became 9 after five losses), per-pawn helper actors leaked on clients (5 became 93 over 22 wipes), a death during a wipe started a second wipe and cost a life, and the character’s per-tick movement RPCs were marked Reliable. That last one meant 256 unacknowledged bunches after 4.3&nbsp;seconds of host silence at 60&nbsp;fps, or 1.8 at 144, which dropped every client and started a host migration. I fixed all four in Blueprint. The retest had the widget and helper counts flat, 5,913 errors down to zero, and a scripted three-second host freeze with clients at 144&nbsp;fps dropped nobody.</li>
+          <li><strong>Stress:</strong> 100 wipes with three clients in 17 minutes, 101 of 101 checksums matched, wipe time flat at four to five seconds. It also found that memory grows about 5&nbsp;MB per wipe with a flat object count, which is on the watch list; a real session has 20–40.</li>
+        </ul>
+        <figure class="code" data-lang="text" data-name="results/campfirst/totals.txt">
+<pre><code>c1_wipes                 procs 2, host transitions 5, in-place 4, travel requests 0
+c3_rejoin                procs 4, host transitions 10, in-place 9, travel requests 0
+c4_timeout_fallback      procs 2, host transitions 9, in-place 2, travel requests 0
+c5_early_join            procs 3, host transitions 3, in-place 2, travel requests 0
+c6_migration_lair        procs 3, host transitions 2, in-place 1, travel requests 0
+c8_level_ends            procs 3, host transitions 8, in-place 7, travel requests 0
+c9_host_quits_midstart   procs 3, host transitions 2, in-place 1, travel requests 0
+c10_freeze               procs 3, host transitions 3, in-place 2, travel requests 0
+c14_stress               procs 4, host transitions 45, in-place 44, travel requests 0
+
+processes 36
+host transitions 111 | in-place teardowns 91 | travel requests 1
+transition x machine reaching Playing 344
+placements 338 | covered 0 | shared start within a transition 0
+client layout comparisons ok 202 | mismatched 0
+early-ready holds 89</code></pre>
+          <figcaption>The totals file the harness writes after a batch, here the camp-first suite of 29 October with four scenarios left out for length. The one travel request is the timeout-fallback scenario doing what it should.</figcaption>
+        </figure>
+        <p>Level ends followed the next day, five to seven seconds from teardown to playing against 6–20 by travel, with each biome’s lighting sublevel retired on every machine, and then the camp joined the shell as a start area, so even lobby to game no longer travels. Removing travel also removed the voice gap: the 0.3-second cut had been the project’s own teardown releasing the talkers, and with nothing to tear down there is nothing to release.</p>
+        <figure class="fig fig--wide">
+          <div class="fig__frame"><img src="../../assets/img/raftcraft/level-end-portal.jpg" alt="A goblin in a field of glowing grass in front of a huge swirling portal, under the text Portal closes in: 5, Grab Something!" width="1600" height="900" loading="lazy"></div>
+          <figcaption>The end of a level: the portal counts down and whoever is through goes on. Until 28 October this moment started a map reload; now the lair is rebuilt behind the fade.</figcaption>
+        </figure>
+
+        <h2>The first Steam test</h2>
+        <p>On 29 October four of us played the new flow over Steam for forty minutes: six runs, a real wipe, the host quitting mid-session and a client taking over by migration, then that client hosting fresh. No crashes. The producer’s bug list, triaged against all four logs, split cleanly. “Wiping sends you to a new biome” was a debug key. The real one was mine: the raft never came back on the migration host, because the resume flag was cleared when the shell finished loading, before the lair instance had even been requested, so the pad saw an idle session and spawned nothing. The same flag had also stopped every takeover since the shell went in from adopting the stored chunk list, so each new host had been generating a different lair from the same seed. Both now read a latch on the game mode that holds for exactly the resumed run; headless, the new host rebuilt the 22-part raft and adopted the layout with the same checksum on all three machines.</p>
+        <p>The rest were widgets outliving the actors that made them, which a reload used to clean up for free: a rotation-mode widget caching a dead pawn produced 94,000 warnings on one client. Each is fixed the same way, in Blueprint: whatever creates a widget removes it in its own End Play.</p>
+        <p>The same goes for actors. The host’s teardown can’t reach anything a Blueprint spawned only on a client, and one such decoration was leaking on every reset, so each client now sweeps its own non-replicated run actors when the next run enters Loading.</p>
+      </article>
+    </div>
+
+    <nav class="container pager" aria-label="More Raftcraft write-ups">
+      <a href="../co-op/"><span>← Previous</span><strong>Co-op Without a Dedicated Server</strong></a>
+      <a class="pager__next" href="../saves/"><span>Next →</span><strong>Saves and Saved Rafts</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span data-year>2026</span> Ossian Däckfors · Gameplay Programmer</p>
+      <nav aria-label="Footer">
+        <a href="mailto:ossian.dackfors@gmail.com">Email</a>
+        <a href="https://www.linkedin.com/in/ossian-d%C3%A4ckfors-481280120" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://github.com/Ossdac" target="_blank" rel="me noopener">GitHub</a>
+        <a href="../../assets/Ossian_Dackfors_Resume.pdf" target="_blank" rel="noopener">Resume</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
